@@ -10,7 +10,7 @@ Paper: Y. Ameur, J. Ortega-Cerdà, *Beurling–Landau densities of weighted Feke
 | D_ginibre.md | Ginibre, Boundary, FeketeGinibre | §8, Theorem 1.5, Remark 1.6 |
 | E_equilibrium.md | Equilibrium | Theorem 1.1 (2) |
 
-Dependencies: Defs → Space → Droplet ← Subharmonic; Droplet → Local → Projection → {Damping, Asymptotics → Trace} → Landau → Density → FeketeBulk; Local → Ginibre → Boundary (← Density) → FeketeGinibre (← FeketeBulk); Asymptotics → Equilibrium.
+Dependencies: Defs → Space → Droplet ← Subharmonic; Droplet → Local → Projection → {Damping, Asymptotics → Trace} → Landau → Density → FeketeBulk; Local → Ginibre → Boundary (← Density) → FeketeGinibre (← FeketeBulk); Asymptotics, Damping → Equilibrium.
 
 Conventions. `dA = dx dy/π`; `ΔQ = ∂∂̄Q` (`ddbar`); a real parameter `t = nρ`; `H̃ₜ` = `{p e^{-tQ/2} : deg p < t}`; `Q` has values in `(-∞, +∞]`, and `e^{-tQ} = 0` where `Q = +∞`. `gap_t = e^{-t(Q-Q̂)}`. `C`, `c` denote constants that depend only on `Q` (and on `ρ`, `ε`). `d(z) = infDist z Sᶜ`; `S` is bounded, so `Sᶜ ≠ ∅`.
 All hypotheses are those of the paper, except where the documents say otherwise. No result from the literature is assumed.

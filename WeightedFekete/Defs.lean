@@ -17,8 +17,9 @@ The area measure is normalized, `dA = dx dy / π`, and `ΔQ = ∂∂̄Q` is one 
 Laplacian. The potential takes values in `ℝ ∪ {+∞}`.
 
 The paper indexes the spaces of weighted polynomials by a real number `t = nρ`. Here `H̃ₜ` is the
-space of the functions `p e^{-tQ/2}`, `p` a polynomial of degree `< t`. (The convention that is
-printed on p. 1830 does not give `H̃ₙ` when `ρ = 1`; see `NOTEBOOK.md`.)
+space of the functions `p e^{-tQ/2}`, `p` a polynomial of degree `< t`. If `t` is not an integer,
+the paper rounds it; with real `t` the degrees and the weights of products add up (see
+`NOTEBOOK.md`).
 -/
 
 @[expose] public noncomputable section
@@ -58,12 +59,13 @@ def lap (Q : ℂ → WithTop ℝ) (z : ℂ) : ℝ := ddbar (finitePart Q) z
 
 /-- The standing assumptions of the paper (Section 1.1): `Q` is lower semicontinuous, not
 identically `+∞`, `Q(z) / log |z|² → +∞`, and `Q` is of class `C³` and strictly subharmonic in a
-neighbourhood of the (closure of the) droplet. -/
+neighbourhood of the droplet. (Then `Q` attains its minimum at a point of the droplet, so the
+droplet is not empty and `Q` is finite on a nonempty open set.) -/
 structure IsAdmissible (Q : ℂ → WithTop ℝ) : Prop where
   lowerSemicontinuous : LowerSemicontinuous Q
   exists_ne_top : ∃ z, Q z ≠ ⊤
   growth : ∀ A : ℝ, ∀ᶠ z in cobounded ℂ, ((A * Real.log (‖z‖ ^ 2) : ℝ) : WithTop ℝ) ≤ Q z
-  smooth : ∃ Λ : Set ℂ, IsOpen Λ ∧ closure (droplet Q) ⊆ Λ ∧ (∀ z ∈ Λ, Q z ≠ ⊤) ∧
+  smooth : ∃ Λ : Set ℂ, IsOpen Λ ∧ droplet Q ⊆ Λ ∧ (∀ z ∈ Λ, Q z ≠ ⊤) ∧
     ContDiffOn ℝ 3 (finitePart Q) Λ ∧ ∀ z ∈ Λ, 0 < lap Q z
 
 /-- The weight `e^{-tQ}`, equal to `0` where `Q = +∞`. -/

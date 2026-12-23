@@ -1,0 +1,27 @@
+{
+  "challenge_module": "WFChallenge",
+  "solution_module": "WFSolution",
+  "theorem_names": [
+    "WeightedFekete.IsAdmissible.theorem1_1_subset",
+    "WeightedFekete.IsAdmissible.theorem1_1_tendsto",
+    "WeightedFekete.IsAdmissible.theorem1_3",
+    "WeightedFekete.IsAdmissible.theorem1_3_strong",
+    "WeightedFekete.theorem1_5_top",
+    "WeightedFekete.theorem1_5",
+    "WeightedFekete.remark1_6",
+    "WeightedFekete.IsAdmissible.lemma2_4_i",
+    "WeightedFekete.IsAdmissible.lemma2_4_ii",
+    "WeightedFekete.IsAdmissible.lemma2_10_i",
+    "WeightedFekete.IsAdmissible.lemma2_10_ii",
+    "WeightedFekete.IsAdmissible.lemma7_4",
+    "WeightedFekete.IsAdmissible.lemma8_1",
+    "WeightedFekete.lemma8_2",
+    "WeightedFekete.lemma8_6",
+    "WeightedFekete.proposition8_7"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

@@ -51,8 +51,8 @@ theorem lemma8_8 {a : ℝ} (ha : 0 ≤ a) {z w : ℂ} (hz : ‖z‖ ≤ 1 + a) (
     ‖z - w‖ ≤ ‖z * conj w - 1‖ + 2 * a := by sorry
 
 /-- **Lemmas 8.10 and 8.11** in one estimate. -/
-theorem lemma8_10 : ∃ C : ℝ, ∀ t : ℝ, 1 ≤ t → ∀ z ∈ closedBall (0 : ℂ) 2,
-    ∀ w ∈ closedBall (0 : ℂ) 2, z * conj w ≠ 1 → ‖corrKernel ginibre t z w‖ ≤
+theorem lemma8_10 : ∃ C : ℝ, ∀ t : ℝ, 1 ≤ t → ∀ z w : ℂ,
+    ‖corrKernel ginibre t z w‖ ≤
       t * Real.exp (-(t * ‖z - w‖ ^ 2 / 2)) + C * √t / ‖z * conj w - 1‖ := by sorry
 
 /-- **Proposition 8.7**. -/

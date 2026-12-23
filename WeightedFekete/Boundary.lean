@@ -49,6 +49,10 @@ theorem lemma8_2 {ρ : ℝ} (hρ : 0 < ρ) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1)
           (z₀ * (1 + a j / √(n * ρ)))).det)
       (fun a ↦ (Matrix.of fun i j ↦ boundaryKernel (a i) (a j)).det) atTop := by sorry
 
+/-- **Remark 8.3**: `|𝐅(z, w)|² ≤ 𝐅(z, z) 𝐅(w, w)`. -/
+theorem norm_boundaryKernel_sq_le (z w : ℂ) :
+    ‖boundaryKernel z w‖ ^ 2 ≤ ‖boundaryKernel z z‖ * ‖boundaryKernel w w‖ := by sorry
+
 /-- **Remark 8.3**: `|𝐅| < 1`. -/
 theorem norm_boundaryKernel_lt_one (z w : ℂ) : ‖boundaryKernel z w‖ < 1 := by sorry
 
@@ -94,6 +98,12 @@ theorem formula8_9 {ρ : ℝ} (hρ : 0 < ρ) (L : ℝ) :
       atTop (𝓝 0) := by sorry
 
 variable {ρ : ℝ} {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}
+
+/-- Moving the centres of the discs by `O(1/√n)` does not change the densities. -/
+theorem densities_ginibre_eq_of_dist_le {ζ' : ℕ → ℂ} {M : ℝ}
+    (h : ∀ᶠ n : ℕ in atTop, dist (ζ n) (ζ' n) ≤ M / √n) :
+    lowerDensity ginibre Z ζ = lowerDensity ginibre Z ζ' ∧
+      upperDensity ginibre Z ζ = upperDensity ginibre Z ζ' := by sorry
 
 /-- **Lemma 2.6 (1)**, `L = +∞`. -/
 theorem lemma2_6_i_top (hρ : 0 < ρ) (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1)

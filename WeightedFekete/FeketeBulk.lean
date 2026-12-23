@@ -28,7 +28,7 @@ noncomputable def innerPart (Q : ℂ → WithTop ℝ) (F : ℕ → Finset ℂ) (
 /-- Interpolation of operators for a finite family of functions `L a`: if `∫_U |L a| ≤ A` and
 `∑ |L a| ≤ B` on `U`, then `∫_U |∑ c a L a|² ≤ A B ∑ |c a|²` (Riesz–Thorin theorem). -/
 theorem setIntegral_norm_sq_sum_le {Z : Finset ℂ} {L : ℂ → ℂ → ℂ} {U : Set ℂ} {A B : ℝ}
-    (hU : MeasurableSet U) (hL : ∀ a ∈ Z, IntegrableOn (L a) U areaMeasure) (hA : 0 ≤ A)
+    (hU : MeasurableSet U) (hL : ∀ a ∈ Z, IntegrableOn (L a) U areaMeasure)
     (hB : 0 ≤ B) (h1 : ∀ a ∈ Z, ∫ z in U, ‖L a z‖ ∂areaMeasure ≤ A)
     (h2 : ∀ z ∈ U, ∑ a ∈ Z, ‖L a z‖ ≤ B) (c : ℂ → ℂ) :
     ∫ z in U, ‖∑ a ∈ Z, c a * L a z‖ ^ 2 ∂areaMeasure ≤ A * B * ∑ a ∈ Z, ‖c a‖ ^ 2 := by sorry

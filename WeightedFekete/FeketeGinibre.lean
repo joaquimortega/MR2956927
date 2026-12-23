@@ -41,7 +41,8 @@ theorem theorem1_5 (hF : ∀ n, IsFekete ginibre n (F n)) {ζ : ℕ → ℂ} (h�
     {L : ℝ} (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop (𝓝 L)) :
     lowerDensity ginibre F ζ = 1 / 2 ∧ upperDensity ginibre F ζ = 1 / 2 := by sorry
 
-/-- **Remark 1.6**: Theorem 1.5 (2) with a bounded sequence instead of a convergent one. -/
+/-- **Remark 1.6**: Theorem 1.5 (2) with a bounded sequence instead of a convergent one. (The other
+case of the remark, `lim inf = +∞`, is `theorem1_5_top`.) -/
 theorem remark1_6 (hF : ∀ n, IsFekete ginibre n (F n)) {ζ : ℕ → ℂ} (hζ : ∀ n, ‖ζ n‖ ≤ 1)
     {M : ℝ} (hM : ∀ᶠ n : ℕ in atTop, √n * (1 - ‖ζ n‖) ≤ M) :
     lowerDensity ginibre F ζ = 1 / 2 ∧ upperDensity ginibre F ζ = 1 / 2 := by sorry

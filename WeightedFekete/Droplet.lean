@@ -33,8 +33,8 @@ theorem expWeight_mul (Q : ℂ → WithTop ℝ) (s t : ℝ) (z : ℂ) :
     expWeight Q s z * expWeight Q t z = expWeight Q (s + t) z := by sorry
 
 /-- Products of weighted polynomials: the degrees and the weights add. -/
-theorem mul_mem_weightedPoly {s t : ℝ} (hs : 0 < s) (ht : 0 < t) {f g : ℂ → ℂ}
-    (hf : f ∈ weightedPoly Q s) (hg : g ∈ weightedPoly Q t) :
+theorem mul_mem_weightedPoly {s t : ℝ} {f g : ℂ → ℂ} (hf : f ∈ weightedPoly Q s)
+    (hg : g ∈ weightedPoly Q t) :
     f * g ∈ weightedPoly Q (s + t) := by sorry
 
 namespace IsAdmissible
@@ -62,6 +62,19 @@ theorem droplet_nonempty (hQ : IsAdmissible Q) : (droplet Q).Nonempty := by sorr
 theorem exists_equilibriumPotential_le (hQ : IsAdmissible Q) :
     ∃ C : ℝ, ∀ z, equilibriumPotential Q z ≤ Real.posLog (‖z‖ ^ 2) + C := by sorry
 
+/-- **Touching argument.** If `u` is subharmonic and of logarithmic growth, then `u - Q` attains its
+maximum at a point of the droplet. -/
+theorem exists_mem_droplet_forall_sub_le (hQ : IsAdmissible Q) {u : ℂ → ℝ} (hu : IsSubharmonic u)
+    (hg : ∃ C : ℝ, ∀ z, u z ≤ Real.posLog (‖z‖ ^ 2) + C) : ∃ z₁ ∈ droplet Q, ∀ z,
+      (u z : WithTop ℝ) ≤ Q z + ((u z₁ - finitePart Q z₁ : ℝ) : WithTop ℝ) := by sorry
+
+/-- A subharmonic function of logarithmic growth which is `≤ Q + c` on the droplet is `≤ Q̂ + c` on
+the plane. -/
+theorem le_equilibriumPotential_of_le_on_droplet (hQ : IsAdmissible Q) {u : ℂ → ℝ}
+    (hu : IsSubharmonic u) (hg : ∃ C : ℝ, ∀ z, u z ≤ Real.posLog (‖z‖ ^ 2) + C) {c : ℝ}
+    (h : ∀ z ∈ droplet Q, u z ≤ finitePart Q z + c) (z : ℂ) :
+    u z ≤ equilibriumPotential Q z + c := by sorry
+
 /-- The droplet is bounded. -/
 theorem isBounded_droplet (hQ : IsAdmissible Q) : IsBounded (droplet Q) := by sorry
 
@@ -69,12 +82,16 @@ theorem isBounded_droplet (hQ : IsAdmissible Q) : IsBounded (droplet Q) := by so
 theorem lowerSemicontinuous_equilibriumPotential (hQ : IsAdmissible Q) :
     LowerSemicontinuous (equilibriumPotential Q) := by sorry
 
-/-- On a compact part of the droplet, and at one more point, the potential `Q̂` is approximated by
-one continuous member of `SH_Q`. -/
-theorem exists_minorant_near (hQ : IsAdmissible Q) {K : Set ℂ} (hK : IsCompact K)
-    (hKS : K ⊆ droplet Q) (w : ℂ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ u ∈ subharmonicMinorants Q, Continuous u ∧ (∀ z ∈ K, finitePart Q z - ε ≤ u z) ∧
-      equilibriumPotential Q w - ε ≤ u w := by sorry
+/-- `Q̂` belongs to `SH_Q`. -/
+theorem equilibriumPotential_mem (hQ : IsAdmissible Q) :
+    equilibriumPotential Q ∈ subharmonicMinorants Q := by sorry
+
+/-- `Q̂` is continuous. -/
+theorem continuous_equilibriumPotential (hQ : IsAdmissible Q) :
+    Continuous (equilibriumPotential Q) := by sorry
+
+/-- The droplet is compact. -/
+theorem isCompact_droplet (hQ : IsAdmissible Q) : IsCompact (droplet Q) := by sorry
 
 /-- The weighted polynomials form a space of square integrable functions. -/
 theorem isL2Space_weightedPoly (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 < t) :

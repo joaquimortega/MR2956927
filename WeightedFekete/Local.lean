@@ -37,7 +37,8 @@ theorem norm_sq_mul_exp_le_setIntegral {q : ℂ → ℝ} {z : ℂ} {r K t : ℝ}
 
 namespace IsAdmissible
 
-/-- Uniform bounds of `Q` and of its Laplacian, and Taylor's formula, near the droplet. -/
+/-- Uniform bounds of `Q` and of its Laplacian, and Taylor's formula for `Q` and its derivatives,
+near the droplet. -/
 theorem exists_local_bounds (hQ : IsAdmissible Q) : ∃ r₀ c₀ K : ℝ, 0 < r₀ ∧ r₀ ≤ 1 ∧ 0 < c₀ ∧
     0 < K ∧ ContDiffOn ℝ 3 (finitePart Q) (thickening (4 * r₀) (droplet Q)) ∧
     (∀ z ∈ thickening (4 * r₀) (droplet Q), Q z ≠ ⊤ ∧ |finitePart Q z| ≤ K ∧ c₀ ≤ lap Q z ∧
@@ -45,7 +46,11 @@ theorem exists_local_bounds (hQ : IsAdmissible Q) : ∃ r₀ c₀ K : ℝ, 0 < r
     ∀ z ∈ cthickening (2 * r₀) (droplet Q), ∀ w ∈ closedBall z r₀,
       |lap Q w - lap Q z| ≤ K * dist w z ∧ ‖holPart Q z w‖ ≤ K * dist w z ∧
       |finitePart Q w - finitePart Q z - 2 * (holPart Q z w).re - lap Q z * dist w z ^ 2| ≤
-        K * dist w z ^ 3 := by sorry
+        K * dist w z ^ 3 ∧
+      ‖dz (cplx (finitePart Q)) w - dz (cplx (finitePart Q)) z -
+        dz (dz (cplx (finitePart Q))) z * (w - z) - lap Q z * conj (w - z)‖ ≤ K * dist w z ^ 2 ∧
+      ‖dz (dz (cplx (finitePart Q))) w - dz (dz (cplx (finitePart Q))) z‖ ≤ K * dist w z := by
+  sorry
 
 /-- Lemma 2.9 for weighted polynomials, near the droplet. -/
 theorem exists_norm_sq_le_setIntegral_ball (hQ : IsAdmissible Q) : ∃ r₀ C : ℝ, 0 < r₀ ∧ 0 < C ∧

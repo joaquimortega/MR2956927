@@ -53,7 +53,7 @@ theorem le_lowerDensity_of_trace {t : ℕ → ℝ} (hQ : IsAdmissible Q) (ht : �
 
 /-- Section 5.2: the trace estimates and Lemma 4.4 give an upper bound of the density. -/
 theorem upperDensity_le_of_trace {t : ℕ → ℝ} (hQ : IsAdmissible Q) (ht : ∀ᶠ n in atTop, 0 < t n)
-    (hZ : IsUniformlySeparated Z) (hζ : ∀ᶠ n in atTop, ζ n ∈ droplet Q) {a s δ : ℝ} (hδ : 0 < δ)
+    (hζ : ∀ᶠ n in atTop, ζ n ∈ droplet Q) {a s δ : ℝ} (hδ : 0 < δ)
     (hcount : ∀ᶠ R : ℝ in atTop, ∀ᶠ n : ℕ in atTop,
       ((Z n : Set ℂ) ∩ ball (ζ n) ((R - s) / √n)).ncard ≤
         eigenCount Q (t n) (ball (ζ n) (R / √n)) δ)
