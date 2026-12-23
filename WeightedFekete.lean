@@ -1,5 +1,6 @@
 module
 
+public import WeightedFekete.ApproxKernel
 public import WeightedFekete.Asymptotics
 public import WeightedFekete.Boundary
 public import WeightedFekete.BoundaryKernel
