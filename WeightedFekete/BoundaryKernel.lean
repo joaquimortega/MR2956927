@@ -49,6 +49,8 @@ noncomputable def dawson (t : ℝ) : ℝ := Real.exp (-t ^ 2) * ∫ x in (0 : �
 
 /-! ### The distribution function of the normal law -/
 
+/-- The derivative of the integral in the definition of `Φ`, by differentiation under the integral.
+-/
 private lemma hasDerivAt_integral_normalCdf (z₀ : ℂ) :
     HasDerivAt (fun z : ℂ ↦ ∫ s in (0 : ℝ)..1, z * Complex.exp (-(s * z) ^ 2 / 2))
       (Complex.exp (-z₀ ^ 2 / 2)) z₀ := by
@@ -101,6 +103,7 @@ theorem hasDerivAt_normalCdf (z : ℂ) :
 theorem continuous_normalCdf : Continuous normalCdf :=
   continuous_iff_continuousAt.2 fun z ↦ (hasDerivAt_normalCdf z).continuousAt
 
+/-- `Φ(-z) = 1 - Φ(z)`. -/
 private lemma normalCdf_neg (z : ℂ) : normalCdf (-z) = 1 - normalCdf z := by
   have h (s : ℝ) : -z * Complex.exp (-(s * -z) ^ 2 / 2) =
       -(z * Complex.exp (-(s * z) ^ 2 / 2)) := by
@@ -108,10 +111,12 @@ private lemma normalCdf_neg (z : ℂ) : normalCdf (-z) = 1 - normalCdf z := by
   simp only [normalCdf, h, intervalIntegral.integral_neg]
   ring
 
+/-- The Gaussian `e^{-s²/2}` is integrable. -/
 private lemma integrable_gauss : Integrable fun s : ℝ ↦ Real.exp (-s ^ 2 / 2) :=
   (integrable_exp_neg_mul_sq (b := 1 / 2) (by norm_num)).congr
     (.of_forall fun s ↦ by ring_nf)
 
+/-- The integral of the Gaussian over `(0, ∞)`. -/
 private lemma integral_Ioi_gauss :
     ∫ s in Ioi (0 : ℝ), Real.exp (-s ^ 2 / 2) = √(2 * Real.pi) / 2 := by
   have h := integral_gaussian_Ioi (1 / 2)
@@ -152,13 +157,25 @@ theorem normalCdf_eq_stdCdf (x : ℝ) : normalCdf x = (stdCdf x : ℂ) := normal
 theorem re_normalCdf (x : ℝ) : (normalCdf x).re = stdCdf x := by
   rw [normalCdf_eq_stdCdf, Complex.ofReal_re]
 
+/-- `stdCdf` is the distribution function of Mathlib's standard normal law. -/
+private lemma stdCdf_eq_cdf :
+    stdCdf = ProbabilityTheory.cdf (ProbabilityTheory.gaussianReal 0 1) := by
+  funext x
+  rw [ProbabilityTheory.cdf_eq_real, measureReal_def,
+    ProbabilityTheory.gaussianReal_apply_eq_integral 0 one_ne_zero,
+    ENNReal.toReal_ofReal (integral_nonneg fun _ ↦
+      ProbabilityTheory.gaussianPDFReal_nonneg _ _ _), stdCdf, ← integral_const_mul]
+  simp only [ProbabilityTheory.gaussianPDFReal_def, sub_zero, NNReal.coe_one, mul_one]
+
+/-- `stdCdf (-x) = 1 - stdCdf x`. -/
 private lemma stdCdf_neg (x : ℝ) : stdCdf (-x) = 1 - stdCdf x := by
   have h := normalCdf_neg x
   rw [← Complex.ofReal_neg, normalCdf_eq_stdCdf, normalCdf_eq_stdCdf] at h
   exact_mod_cast h
 
+/-- The distribution function is nonnegative. -/
 private lemma stdCdf_nonneg (x : ℝ) : 0 ≤ stdCdf x :=
-  mul_nonneg (by positivity) (integral_nonneg fun _ ↦ (Real.exp_pos _).le)
+  stdCdf_eq_cdf ▸ ProbabilityTheory.cdf_nonneg _ x
 
 /-- The distribution function is smaller than `1`. -/
 theorem stdCdf_lt_one (x : ℝ) : stdCdf x < 1 := by
@@ -170,27 +187,17 @@ theorem stdCdf_lt_one (x : ℝ) : stdCdf x < 1 := by
     exact ENNReal.zero_lt_top
   linarith [stdCdf_neg x]
 
-private lemma tendsto_stdCdf_atBot : Tendsto stdCdf atBot (𝓝 0) := by
-  have h := intervalIntegral_tendsto_integral_Iic (μ := volume)
-    (f := fun s : ℝ ↦ Real.exp (-s ^ 2 / 2)) 0 integrable_gauss.integrableOn
-    (a := id) tendsto_id
-  have h2 := (h.const_sub (∫ s in Iic (0 : ℝ), Real.exp (-s ^ 2 / 2))).const_mul
-    (√(2 * Real.pi))⁻¹
-  rw [sub_self, mul_zero] at h2
-  refine h2.congr fun x ↦ ?_
-  have h3 := intervalIntegral.integral_Iic_sub_Iic (a := x) (b := 0)
-    integrable_gauss.integrableOn integrable_gauss.integrableOn
-  rw [stdCdf, id_eq, ← h3, sub_sub_cancel]
+/-- The distribution function tends to `0` at `-∞`. -/
+private lemma tendsto_stdCdf_atBot : Tendsto stdCdf atBot (𝓝 0) :=
+  stdCdf_eq_cdf ▸ ProbabilityTheory.tendsto_cdf_atBot _
 
 /-- The distribution function tends to `1` at `+∞`. -/
-theorem tendsto_stdCdf_atTop : Tendsto stdCdf atTop (𝓝 1) := by
-  have h := (tendsto_stdCdf_atBot.comp tendsto_neg_atTop_atBot).const_sub 1
-  rw [sub_zero] at h
-  refine h.congr fun x ↦ ?_
-  rw [Function.comp_apply, stdCdf_neg, sub_sub_cancel]
+theorem tendsto_stdCdf_atTop : Tendsto stdCdf atTop (𝓝 1) :=
+  stdCdf_eq_cdf ▸ ProbabilityTheory.tendsto_cdf_atTop _
 
 /-! ### The representation of the kernel on a half-line -/
 
+/-- A Gaussian bound for `e^{-(s+u)²/2}`, uniform for `|u| ≤ M`. -/
 private lemma norm_exp_gauss_le {u : ℂ} {M s : ℝ} (hu : ‖u‖ ≤ M) (hs : 0 ≤ s) :
     ‖Complex.exp (-((s : ℂ) + u) ^ 2 / 2)‖ ≤
       Real.exp (3 * M ^ 2 / 2) * Real.exp (-(1 / 4) * s ^ 2) := by
@@ -204,6 +211,7 @@ private lemma norm_exp_gauss_le {u : ℂ} {M s : ℝ} (hu : ‖u‖ ≤ M) (hs :
   have h5 : -M * s ≤ u.re * s := mul_le_mul_of_nonneg_right h1.1 hs
   nlinarith [sq_nonneg (s / 2 - M), sq_nonneg u.re]
 
+/-- `s ↦ e^{-(s+u)²/2}` is integrable on `(0, ∞)`. -/
 private lemma integrable_exp_gauss (u : ℂ) :
     IntegrableOn (fun s : ℝ ↦ Complex.exp (-((s : ℂ) + u) ^ 2 / 2)) (Ioi 0) := by
   refine (((integrable_exp_neg_mul_sq (b := 1 / 4) (by norm_num)).const_mul
@@ -213,11 +221,11 @@ private lemma integrable_exp_gauss (u : ℂ) :
   exact (ae_restrict_mem measurableSet_Ioi).mono fun s hs ↦
     norm_exp_gauss_le le_rfl (le_of_lt hs)
 
+/-- The derivative in `u` of `∫₀^∞ e^{-(s+u)²/2} ds`. -/
 private lemma hasDerivAt_integral_Ioi_gauss (u₀ : ℂ) :
     HasDerivAt (fun u : ℂ ↦ ∫ s in Ioi (0 : ℝ), Complex.exp (-((s : ℂ) + u) ^ 2 / 2))
       (-Complex.exp (-u₀ ^ 2 / 2)) u₀ := by
   set M : ℝ := ‖u₀‖ + 1
-  have : 0 ≤ M := by positivity
   have hbound : IntegrableOn (fun s : ℝ ↦ Real.exp (3 * M ^ 2 / 2) *
       (s * Real.exp (-(1 / 4) * s ^ 2) + M * Real.exp (-(1 / 4) * s ^ 2))) (Ioi 0) :=
     (((integrable_mul_exp_neg_mul_sq (by norm_num)).add
@@ -264,6 +272,7 @@ private lemma hasDerivAt_integral_Ioi_gauss (u₀ : ℂ) :
   rw [integral_Ioi_of_hasDerivAt_of_tendsto' (fun s _ ↦ h2 s) h.1 h3]
   simp
 
+/-- `Φ(-u)` as an integral over the half-line. -/
 private lemma normalCdf_neg_eq_integral (u : ℂ) : normalCdf (-u) =
     (√(2 * Real.pi) : ℂ)⁻¹ * ∫ s in Ioi (0 : ℝ), Complex.exp (-((s : ℂ) + u) ^ 2 / 2) := by
   set G : ℂ → ℂ := fun u ↦ normalCdf (-u) -
@@ -291,19 +300,23 @@ private lemma normalCdf_neg_eq_integral (u : ℂ) : normalCdf (-u) =
 /-- The amplitude `(2π)^{-1/4}` of the functions `b_s`. -/
 private noncomputable def amp : ℝ := √(√(2 * Real.pi))⁻¹
 
+/-- The square of `amp`. -/
 private lemma amp_mul_amp : amp * amp = (√(2 * Real.pi))⁻¹ :=
   Real.mul_self_sqrt (by positivity)
 
+/-- `amp` is nonnegative. -/
 private lemma amp_nonneg : 0 ≤ amp := Real.sqrt_nonneg _
 
 /-- The functions `b_s(z)` of formula (*): `𝐅(z, w) = ∫₀^∞ b_s(z) conj b_s(w) ds`. -/
 private noncomputable def bfun (s : ℝ) (z : ℂ) : ℂ :=
   amp * Complex.exp (-(‖z‖ : ℂ) ^ 2 / 2 - z ^ 2 / 2 - s * z - (s : ℂ) ^ 2 / 4)
 
+/-- `b_s(z)` is continuous in `s`. -/
 private lemma continuous_bfun (z : ℂ) : Continuous fun s ↦ bfun s z := by
   unfold bfun
   fun_prop
 
+/-- `b_s(z)` split in modulus and phase. -/
 private lemma bfun_eq (s : ℝ) (z : ℂ) : bfun s z =
     amp * Real.exp (-(z.re + s / 2) ^ 2) * Complex.exp (-(Complex.I * (z.im * (z.re + s)))) := by
   have h : -(‖z‖ : ℂ) ^ 2 / 2 - z ^ 2 / 2 - s * z - (s : ℂ) ^ 2 / 4 =
@@ -316,6 +329,7 @@ private lemma bfun_eq (s : ℝ) (z : ℂ) : bfun s z =
     linear_combination (-(z.im : ℂ) ^ 2 / 2) * Complex.I_sq
   rw [bfun, h, Complex.exp_add, ← Complex.ofReal_exp, mul_assoc]
 
+/-- The modulus of `b_s(z)`. -/
 private lemma norm_bfun (s : ℝ) (z : ℂ) : ‖bfun s z‖ = amp * Real.exp (-(z.re + s / 2) ^ 2) := by
   have h : -(Complex.I * (z.im * (z.re + s))) = ((-(z.im * (z.re + s)) : ℝ) : ℂ) * Complex.I := by
     push_cast
@@ -323,21 +337,25 @@ private lemma norm_bfun (s : ℝ) (z : ℂ) : ‖bfun s z‖ = amp * Real.exp (-
   rw [bfun_eq, h, norm_mul, Complex.norm_exp_ofReal_mul_I, mul_one, ← Complex.ofReal_mul,
     Complex.norm_of_nonneg (mul_nonneg amp_nonneg (Real.exp_pos _).le)]
 
+/-- The square of the modulus of `b_s(z)` is a Gaussian in `s`. -/
 private lemma norm_sq_bfun (s : ℝ) (z : ℂ) :
     ‖bfun s z‖ ^ 2 = (√(2 * Real.pi))⁻¹ * Real.exp (-2 * (s / 2 + z.re) ^ 2) := by
   rw [norm_bfun, mul_pow, sq amp, amp_mul_amp, ← Real.exp_natCast_mul]
   push_cast
   ring_nf
 
+/-- `s ↦ |b_s(z)|²` is integrable. -/
 private lemma integrable_norm_sq_bfun (z : ℂ) : Integrable fun s ↦ ‖bfun s z‖ ^ 2 := by
   simp only [norm_sq_bfun]
   exact (((integrable_exp_neg_mul_sq two_pos).comp_add_right z.re).comp_div two_ne_zero).const_mul _
 
+/-- `s ↦ b_s(z)` is in `L²(0, ∞)`. -/
 private lemma memLp_bfun (z : ℂ) :
     MemLp (fun s ↦ bfun s z) 2 (volume.restrict (Ioi 0)) :=
   (memLp_two_iff_integrable_sq_norm (continuous_bfun z).aestronglyMeasurable).2
     (integrable_norm_sq_bfun z).integrableOn
 
+/-- `s ↦ b_s(z)` is integrable on `(0, ∞)`. -/
 private lemma integrable_bfun (z : ℂ) : IntegrableOn (fun s ↦ bfun s z) (Ioi 0) := by
   have h : Integrable fun s : ℝ ↦ amp * Real.exp (-1 * (s / 2 + z.re) ^ 2) :=
     (((integrable_exp_neg_mul_sq one_pos).comp_add_right z.re).comp_div two_ne_zero).const_mul _
@@ -370,6 +388,7 @@ theorem continuous_boundaryKernel :
   unfold boundaryKernel
   fun_prop
 
+/-- The modulus of `𝐅` is a Gaussian times `|Φ|`. -/
 private lemma norm_boundaryKernel (z w : ℂ) :
     ‖boundaryKernel z w‖ = Real.exp (-‖z - w‖ ^ 2 / 2) * ‖normalCdf (-z - conj w)‖ := by
   rw [boundaryKernel, norm_mul, Complex.norm_exp]
@@ -379,6 +398,7 @@ private lemma norm_boundaryKernel (z w : ℂ) :
     Complex.sub_im]
   ring
 
+/-- `𝐅(z, z) = Φ(-2 Re z)`. -/
 private lemma boundaryKernel_self (z : ℂ) : boundaryKernel z z = stdCdf (-(2 * z.re)) := by
   have h1 : z * conj z - (‖z‖ : ℂ) ^ 2 / 2 - (‖z‖ : ℂ) ^ 2 / 2 = 0 := by
     rw [Complex.mul_conj']
@@ -394,6 +414,7 @@ theorem norm_boundaryKernel_self (z : ℂ) :
     ‖boundaryKernel z z‖ = stdCdf (-(2 * z.re)) := by
   rw [boundaryKernel_self, Complex.norm_of_nonneg (stdCdf_nonneg _)]
 
+/-- `∫₀^∞ |b_s(z)|² ds = Φ(-2 Re z)`. -/
 private lemma integral_norm_sq_bfun (z : ℂ) :
     ∫ s in Ioi (0 : ℝ), ‖bfun s z‖ ^ 2 = stdCdf (-(2 * z.re)) := by
   have h := boundaryKernel_eq_integral z z
@@ -426,6 +447,7 @@ theorem norm_boundaryKernel_lt_one (z w : ℂ) : ‖boundaryKernel z w‖ < 1 :=
       stdCdf_lt_one (-(2 * w.re))]
   exact (sq_lt_one_iff₀ (norm_nonneg _)).1 (h.trans_lt h1)
 
+/-- The integral of `e^{s²/2}` in terms of Dawson's function. -/
 private lemma abs_integral_exp_sq_half (b : ℝ) :
     |∫ s in (0 : ℝ)..b, Real.exp (s ^ 2 / 2)| =
       √2 * (Real.exp (b ^ 2 / 2) * dawson (|b| / √2)) := by
@@ -454,6 +476,7 @@ private lemma abs_integral_exp_sq_half (b : ℝ) :
   rw [h1, ← h3, dawson, ← mul_assoc (Real.exp _), ← Real.exp_add, h6, add_neg_cancel,
     Real.exp_zero, one_mul]
 
+/-- A bound of `|Φ(a + ib)|` by integration along the vertical segment. -/
 private lemma norm_normalCdf_add_mul_I_le (a b : ℝ) :
     ‖normalCdf (a + b * Complex.I)‖ ≤ 1 + (√(2 * Real.pi))⁻¹ *
       (Real.exp (-a ^ 2 / 2) * |∫ s in (0 : ℝ)..b, Real.exp (s ^ 2 / 2)|) := by
@@ -474,7 +497,9 @@ private lemma norm_normalCdf_add_mul_I_le (a b : ℝ) :
       ((by fun_prop : Continuous fun s : ℝ ↦ (√(2 * Real.pi))⁻¹ * Real.exp (-a ^ 2 / 2) *
         Real.exp (s ^ 2 / 2)).intervalIntegrable _ _)
     have h3 : (-((a : ℂ) + s * Complex.I) ^ 2 / 2).re = -a ^ 2 / 2 + s ^ 2 / 2 := by
-      simp [sq, Complex.mul_re]
+      simp only [sq, Complex.neg_re, Complex.mul_re, Complex.add_re, Complex.ofReal_re,
+        Complex.I_re, Complex.ofReal_im, Complex.I_im, Complex.add_im, Complex.mul_im,
+        Complex.div_ofNat_re]
       ring
     rw [hg]
     simp only [norm_mul, norm_inv, Complex.norm_I, mul_one, Complex.norm_exp, h3, Real.exp_add,
@@ -487,6 +512,7 @@ private lemma norm_normalCdf_add_mul_I_le (a b : ℝ) :
   rw [← h1]
   exact (norm_add_le _ _).trans (by linarith)
 
+/-- Dawson's function is nonnegative on `[0, ∞)`. -/
 private lemma dawson_nonneg {x : ℝ} (hx : 0 ≤ x) : 0 ≤ dawson x :=
   mul_nonneg (Real.exp_pos _).le
     (intervalIntegral.integral_nonneg hx fun _ _ ↦ (Real.exp_pos _).le)
@@ -521,6 +547,7 @@ theorem lemma8_5 (z w : ℂ) : ‖boundaryKernel z w‖ ≤ Real.exp (-‖z - w�
       exact mul_le_mul_of_nonneg_left h6 (mul_nonneg (by positivity) hD)
     _ = _ := by rw [h4, h5, mul_one]
 
+/-- Dawson's function is at most `2 / (1 + x)` on `[0, ∞)`. -/
 private lemma dawson_le {x : ℝ} (hx : 0 ≤ x) : dawson x ≤ 2 / (1 + x) := by
   have hint (c : ℝ → ℝ) (hc : Continuous c) : IntervalIntegrable c volume 0 x :=
     hc.intervalIntegrable _ _
@@ -554,6 +581,7 @@ private lemma dawson_le {x : ℝ} (hx : 0 ≤ x) : dawson x ≤ 2 / (1 + x) := b
     have h6 := mul_nonneg (Real.exp_pos (-x ^ 2)).le h0
     nlinarith
 
+/-- `(1 + x) e^{-x²/2} ≤ 2`. -/
 private lemma one_add_mul_exp_le (x : ℝ) : (1 + x) * Real.exp (-x ^ 2 / 2) ≤ 2 := by
   have h1 : 1 + x ^ 2 / 2 ≤ Real.exp (x ^ 2 / 2) := by
     linarith [Real.add_one_le_exp (x ^ 2 / 2)]
@@ -566,7 +594,6 @@ theorem lemma8_5_decay : ∃ C : ℝ, ∀ z w, ‖boundaryKernel z w‖ ≤ C / 
   set r := ‖z - w‖ with hr
   set X := |(z - w).re| with hX
   set Y := |(z - w).im| with hY
-  have : 0 ≤ r := norm_nonneg _
   have hX0 : 0 ≤ X := abs_nonneg _
   have hY0 : 0 ≤ Y := abs_nonneg _
   have hrXY : r ≤ X + Y := Complex.norm_le_abs_re_add_abs_im _
@@ -600,11 +627,13 @@ theorem lemma8_5_decay : ∃ C : ℝ, ∀ z w, ‖boundaryKernel z w‖ ≤ C / 
 
 /-! ### Changes of variables -/
 
+/-- A set integral for `dA` is `π⁻¹` times the Lebesgue integral. -/
 private lemma setIntegral_areaMeasure (s : Set ℂ) (f : ℂ → ℝ) :
     ∫ z in s, f z ∂areaMeasure = Real.pi⁻¹ * ∫ z in s, f z := by
   rw [areaMeasure, Measure.restrict_smul, integral_smul_measure,
     ENNReal.toReal_ofReal (by positivity), smul_eq_mul]
 
+/-- An integral for `dA` is `π⁻¹` times the Lebesgue integral. -/
 private lemma integral_areaMeasure (f : ℂ → ℝ) :
     ∫ z, f z ∂areaMeasure = Real.pi⁻¹ * ∫ z, f z := by
   rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity), smul_eq_mul]
@@ -622,6 +651,7 @@ instance : SFinite areaMeasure := by
   unfold areaMeasure
   infer_instance
 
+/-- A disc has finite area. -/
 private lemma areaMeasure_ball_ne_top (c : ℂ) (R : ℝ) : areaMeasure (ball c R) ≠ ⊤ := by
   rw [areaMeasure, smul_apply, smul_eq_mul]
   exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top measure_ball_lt_top.ne
@@ -658,6 +688,7 @@ theorem setIntegral_ball_add (c : ℂ) (R : ℝ) (f : ℂ → ℝ) :
     ∫ z in ball c R, f z ∂areaMeasure = ∫ u in ball 0 R, f (c + u) ∂areaMeasure := by
   simpa using setIntegral_ball_comp c (R := R) one_pos f
 
+/-- The substitution `w = r z` in an integral over a disc. -/
 private lemma setIntegral_ball_scale (c : ℂ) {r R : ℝ} (hr : 0 < r) (hR : 0 < R) (f : ℂ → ℝ) :
     ∫ z in ball c R, f (r * z) ∂areaMeasure =
       (r ^ 2)⁻¹ * ∫ z in ball (r * c) (r * R), f z ∂areaMeasure := by
@@ -688,6 +719,7 @@ theorem setIntegral_unitBall_rotate {z₀ : ℂ} (h : ‖z₀‖ = 1) (f : ℂ �
 private noncomputable def fourierData (z : ℂ) (x : ℝ) : ℝ → ℂ :=
   (Ioi 0).indicator fun s ↦ bfun s z * (amp * Real.exp (-(x + s / 2) ^ 2) : ℝ)
 
+/-- On a vertical line, `|𝐅(z, x + iy)|` is the modulus of a Fourier transform in `y`. -/
 private lemma norm_boundaryKernel_eq_norm_fourier (z : ℂ) (x y : ℝ) :
     ‖boundaryKernel z (x + y * Complex.I)‖ =
       ‖FourierTransform.fourier (fourierData z x) (y / -(2 * Real.pi))‖ := by
@@ -715,6 +747,7 @@ private lemma norm_boundaryKernel_eq_norm_fourier (z : ℂ) (x y : ℝ) :
     · simp only [fourierData, indicator_of_notMem hs, smul_zero, mul_zero]
   rw [h2, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul]
 
+/-- `fourierData` is dominated by `b_s(z)`. -/
 private lemma norm_fourierData_le (z : ℂ) (x s : ℝ) :
     ‖fourierData z x s‖ ≤ ‖(Ioi 0).indicator (fun s ↦ bfun s z) s‖ * amp := by
   by_cases hs : s ∈ Ioi (0 : ℝ)
@@ -724,11 +757,13 @@ private lemma norm_fourierData_le (z : ℂ) (x s : ℝ) :
       (Real.exp_le_one_iff.2 (neg_nonpos.2 (sq_nonneg _)))) (norm_nonneg _)
   · simp [fourierData, indicator_of_notMem hs]
 
+/-- `fourierData` is a.e. strongly measurable. -/
 private lemma aestronglyMeasurable_fourierData (z : ℂ) (x : ℝ) :
     AEStronglyMeasurable (fourierData z x) volume := by
   refine (Continuous.aestronglyMeasurable ?_).indicator measurableSet_Ioi
   exact (continuous_bfun z).mul (by fun_prop)
 
+/-- Plancherel's theorem on a vertical line. -/
 private lemma integral_norm_sq_boundaryKernel_line (z : ℂ) (x : ℝ) :
     Integrable (fun y : ℝ ↦ ‖boundaryKernel z (x + y * Complex.I)‖ ^ 2) ∧
       ∫ y : ℝ, ‖boundaryKernel z (x + y * Complex.I)‖ ^ 2 =
@@ -762,11 +797,11 @@ private lemma integral_norm_sq_boundaryKernel_line (z : ℂ) (x : ℝ) :
     rw [norm_mul, mul_pow, Complex.norm_real, Real.norm_eq_abs, sq_abs, h3]
   · simp [fourierData, indicator_of_notMem hs]
 
+/-- `∫ |𝐅(z, w)|² dm(w) = π Φ(-2 Re z)`, with Lebesgue measure. -/
 private lemma lintegral_norm_sq_boundaryKernel (z : ℂ) :
     ∫⁻ w : ℂ, ENNReal.ofReal (‖boundaryKernel z w‖ ^ 2) =
       ENNReal.ofReal (Real.pi * stdCdf (-(2 * z.re))) := by
   set c : ℝ := (√(2 * Real.pi))⁻¹ with hc
-  have : 0 ≤ c := by positivity
   have hprod : ∫⁻ w : ℂ, ENNReal.ofReal (‖boundaryKernel z w‖ ^ 2) =
       ∫⁻ x : ℝ, ∫⁻ y : ℝ, ENNReal.ofReal (‖boundaryKernel z (x + y * Complex.I)‖ ^ 2) := by
     rw [← Complex.volume_preserving_equiv_real_prod.symm.lintegral_comp_emb
@@ -832,6 +867,7 @@ private lemma lintegral_norm_sq_boundaryKernel (z : ℂ) :
     field_simp
   linear_combination (2 * Real.pi * stdCdf (-(2 * z.re))) * h3
 
+/-- `|𝐅(z, ·)|²` is integrable. -/
 private lemma integrable_norm_sq_boundaryKernel (z : ℂ) :
     Integrable (fun w ↦ ‖boundaryKernel z w‖ ^ 2) areaMeasure := by
   have h : Integrable fun w : ℂ ↦ ‖boundaryKernel z w‖ ^ 2 := by
@@ -841,6 +877,7 @@ private lemma integrable_norm_sq_boundaryKernel (z : ℂ) :
     exact ENNReal.ofReal_lt_top
   exact h.smul_measure ENNReal.ofReal_ne_top
 
+/-- `∫ |𝐅(z, w)|² dA(w) = Φ(-2 Re z)`. -/
 private lemma integral_norm_sq_boundaryKernel (z : ℂ) :
     ∫ w, ‖boundaryKernel z w‖ ^ 2 ∂areaMeasure = stdCdf (-(2 * z.re)) := by
   rw [integral_areaMeasure, integral_eq_lintegral_of_nonneg_ae (.of_forall fun _ ↦ sq_nonneg _)
@@ -868,7 +905,6 @@ theorem lemma8_6 {ρ : ℝ} (hρ : 0 < ρ) (z : ℂ) :
     ρ ^ 2 * ∫ w, Real.exp (-(ρ * ‖z - w‖ ^ 2)) *
       ‖normalCdf (-(√ρ * (z + conj w)))‖ ^ 2 ∂areaMeasure =
         ρ * (normalCdf ((-(2 * √ρ * z.re) : ℝ) : ℂ)).re := by
-  have : (√ρ : ℝ) ≠ 0 := Real.sqrt_ne_zero'.2 hρ
   have h1 : ∫ w, ‖boundaryKernel (√ρ * z) (√ρ * w)‖ ^ 2 ∂areaMeasure =
       ρ⁻¹ * stdCdf (-(2 * ((√ρ : ℂ) * z).re)) := by
     rw [← integral_norm_sq_boundaryKernel, integral_areaMeasure, integral_areaMeasure]
@@ -884,23 +920,22 @@ theorem lemma8_6 {ρ : ℝ} (hρ : 0 < ρ) (z : ℂ) :
 
 /-! ### Formulas (8.4) and (8.9) -/
 
+/-- The distribution function is continuous. -/
 private lemma continuous_stdCdf : Continuous stdCdf := by
   have h : Continuous fun x : ℝ ↦ (normalCdf x).re := by fun_prop
   simpa only [re_normalCdf] using h
 
-private lemma monotone_stdCdf : Monotone stdCdf := fun _ _ h ↦
-  mul_le_mul_of_nonneg_left (setIntegral_mono_set integrable_gauss.integrableOn
-    (.of_forall fun _ ↦ (Real.exp_pos _).le)
-    (.of_forall fun _ hx ↦ le_trans hx h)) (by positivity)
+/-- The distribution function is monotone. -/
+private lemma monotone_stdCdf : Monotone stdCdf :=
+  stdCdf_eq_cdf ▸ ProbabilityTheory.monotone_cdf _
 
+/-- The imaginary axis has measure zero. -/
 private lemma volume_re_eq_zero : volume {u : ℂ | u.re = 0} = 0 := by
-  have h : {u : ℂ | u.re = 0} = Complex.measurableEquivRealProd ⁻¹' ({0} ×ˢ univ) := by
-    ext u
-    simp [Complex.measurableEquivRealProd_apply]
-  rw [h, Complex.volume_preserving_equiv_real_prod.measure_preimage
-      ((measurableSet_singleton 0).prod .univ).nullMeasurableSet, Measure.volume_eq_prod,
-    Measure.prod_prod, Real.volume_singleton, zero_mul]
+  refine Measure.addHaar_submodule volume (LinearMap.ker Complex.reLm) fun h ↦ ?_
+  have h1 : (1 : ℂ) ∈ LinearMap.ker Complex.reLm := h ▸ Submodule.mem_top
+  simp at h1
 
+/-- Almost every point has nonzero real part. -/
 private lemma ae_re_ne_zero : ∀ᵐ u : ℂ ∂areaMeasure, u.re ≠ 0 := by
   refine Measure.ae_smul_measure ?_ _
   rw [ae_iff]
@@ -967,6 +1002,7 @@ theorem formula8_4 {ρ : ℝ} (hρ : 0 < ρ) (L : ℝ) :
   simp only [re_normalCdf, h2]
   field_simp
 
+/-- The square of the modulus of `𝐅`. -/
 private lemma norm_sq_boundaryKernel (z w : ℂ) : ‖boundaryKernel z w‖ ^ 2 =
     Real.exp (-‖z - w‖ ^ 2) * ‖normalCdf (-z - conj w)‖ ^ 2 := by
   rw [norm_boundaryKernel, mul_pow, ← Real.exp_natCast_mul]
@@ -974,11 +1010,13 @@ private lemma norm_sq_boundaryKernel (z w : ℂ) : ‖boundaryKernel z w‖ ^ 2 
   push_cast
   ring
 
+/-- The mass of `|𝐅(z, ·)|²` on any set is at most `Φ(-2 Re z)`. -/
 private lemma setIntegral_norm_sq_boundaryKernel_le (z : ℂ) (s : Set ℂ) :
     ∫ w in s, ‖boundaryKernel z w‖ ^ 2 ∂areaMeasure ≤ stdCdf (-(2 * z.re)) :=
   (setIntegral_le_integral (integrable_norm_sq_boundaryKernel z)
     (.of_forall fun _ ↦ sq_nonneg _)).trans_eq (integral_norm_sq_boundaryKernel z)
 
+/-- The mass of `|𝐅(z, ·)|²` on a set is integrable in `z` on a disc. -/
 private lemma integrableOn_setIntegral_norm_sq_boundaryKernel (c : ℂ) (R : ℝ) (s : Set ℂ) :
     IntegrableOn (fun z ↦ ∫ w in s, ‖boundaryKernel z w‖ ^ 2 ∂areaMeasure) (ball c R)
       areaMeasure := by
@@ -990,6 +1028,7 @@ private lemma integrableOn_setIntegral_norm_sq_boundaryKernel (c : ℂ) (R : ℝ
   · rw [Real.norm_of_nonneg (integral_nonneg fun _ ↦ sq_nonneg _)]
     exact (setIntegral_norm_sq_boundaryKernel_le z s).trans (stdCdf_lt_one _).le
 
+/-- `e^{-|v|²}` is integrable. -/
 private lemma integrable_exp_neg_norm_sq :
     Integrable (fun v : ℂ ↦ Real.exp (-‖v‖ ^ 2)) areaMeasure := by
   have h : Integrable fun v : ℂ ↦ Real.exp (-1 * ‖v‖ ^ 2) := by
@@ -999,6 +1038,7 @@ private lemma integrable_exp_neg_norm_sq :
   simp only [neg_one_mul] at h
   exact h.smul_measure ENNReal.ofReal_ne_top
 
+/-- The mass of the Gaussian outside large discs tends to `0`. -/
 private lemma tendsto_setIntegral_exp_neg_norm_sq :
     Tendsto (fun A : ℝ ↦ ∫ v in {v : ℂ | A ≤ ‖v‖}, Real.exp (-‖v‖ ^ 2) ∂areaMeasure) atTop
       (𝓝 0) := by
@@ -1071,6 +1111,7 @@ private lemma setIntegral_far_norm_sq_boundaryKernel_le (z : ℂ) (A : ℝ) :
   exact add_le_add le_rfl (mul_le_mul_of_nonneg_left
     (setIntegral_le_integral hneg (.of_forall fun _ ↦ sq_nonneg _)) zero_le_two)
 
+/-- The mass of `|𝐅(z, ·)|²` far from `z` is small if `|Re z|` is large. -/
 private lemma exists_far_norm_sq_boundaryKernel_le {ε : ℝ} (hε : 0 < ε) : ∃ A B : ℝ, 0 ≤ A ∧
     0 ≤ B ∧ ∀ z : ℂ, B ≤ |z.re| →
       ∫ w in {w | A ≤ ‖w - z‖}, ‖boundaryKernel z w‖ ^ 2 ∂areaMeasure ≤ ε := by
@@ -1087,6 +1128,7 @@ private lemma exists_far_norm_sq_boundaryKernel_le {ε : ℝ} (hε : 0 < ε) : �
   · have h2 : stdCdf (2 * z.re) ≤ ε / 4 := (monotone_stdCdf (by linarith)).trans hB
     exact (setIntegral_far_norm_sq_boundaryKernel_le z A).trans (by linarith)
 
+/-- The area of a rectangle of width `2B` and height `2R` is at most `2BR`. -/
 private lemma areaMeasure_strip_le {B R : ℝ} (hB : 0 ≤ B) (hR : 0 ≤ R) :
     areaMeasure (Complex.measurableEquivRealProd ⁻¹' (Ioo (-B) B ×ˢ Ioo (-R) R)) ≤
       ENNReal.ofReal (2 * B * R) := by
@@ -1168,6 +1210,7 @@ private lemma setIntegral_setIntegral_compl_le {c A B ε R : ℝ} (hA : 0 ≤ A)
   rw [h1]
   nlinarith [sq_nonneg A]
 
+/-- The interaction of a large disc with its complement is `o(R²)`. -/
 private lemma tendsto_setIntegral_setIntegral_compl (c : ℝ) :
     Tendsto (fun R : ℝ ↦ (∫ z in ball (c : ℂ) R, ∫ w in (ball (c : ℂ) R)ᶜ,
       ‖boundaryKernel z w‖ ^ 2 ∂areaMeasure ∂areaMeasure) / R ^ 2) atTop (𝓝 0) := by

@@ -7,7 +7,6 @@ module
 
 public import WeightedFekete.BoundaryKernel
 public import WeightedFekete.Density
-import Mathlib.Analysis.SpecialFunctions.Stirling
 
 /-!
 # The Ginibre potential near the boundary of the disc
@@ -35,35 +34,19 @@ namespace WeightedFekete
 
 /-- `e^{-x} ∑_{k ≤ m} x^k / k!`. -/
 private noncomputable def expTail (m : ℕ) (x : ℂ) : ℂ :=
-  Complex.exp (-x) * ∑ k ∈ Finset.range (m + 1), x ^ k / (m.factorial : ℂ) ^ 0 / (k.factorial : ℂ)
-
-private lemma hasDerivAt_expTail (m : ℕ) (x : ℂ) :
-    HasDerivAt (expTail m) (-(Complex.exp (-x) * (x ^ m / (m.factorial : ℂ)))) x := by
-  have he : HasDerivAt (fun x : ℂ ↦ Complex.exp (-x)) (-Complex.exp (-x)) x := by
-    simpa using (hasDerivAt_neg x).cexp
-  unfold expTail
-  simp only [pow_zero, div_one]
-  induction m with
-  | zero => simpa using he
-  | succ m ih =>
-    have h1 : HasDerivAt (fun x : ℂ ↦ x ^ (m + 1) / ((m + 1).factorial : ℂ))
-        (x ^ m / (m.factorial : ℂ)) x := by
-      refine ((hasDerivAt_pow (m + 1) x).div_const _).congr_deriv ?_
-      rw [Nat.factorial_succ, Nat.cast_mul, Nat.add_sub_cancel,
-        mul_div_mul_left _ _ (by positivity)]
-    have h2 := ih.add (he.mul h1)
-    refine (h2.congr_of_eventuallyEq (.of_forall fun y ↦ ?_)).congr_deriv (by ring)
-    simp only [Pi.add_apply, Pi.mul_apply, Finset.sum_range_succ _ (m + 1), mul_add]
+  Complex.exp (-x) * ∑ k ∈ Finset.range (m + 1), x ^ k / (k.factorial : ℂ)
 
 /-- The Poisson sum with the powers `< t` at the point `t + √t v`. -/
 private noncomputable def poisson (t : ℝ) (v : ℂ) : ℂ := expTail (⌈t⌉₊ - 1) (t + √t * v)
 
+/-- `poisson t v` written as the sum over the powers `< t`. -/
 private lemma poisson_eq {t : ℝ} (ht : 0 < t) (v : ℂ) : poisson t v =
     Complex.exp (-(t + √t * v)) *
       ∑ k ∈ Finset.range ⌈t⌉₊, (t + √t * v) ^ k / (k.factorial : ℂ) := by
   have h : ⌈t⌉₊ - 1 + 1 = ⌈t⌉₊ := Nat.sub_add_cancel (Nat.ceil_pos.2 ht)
-  simp only [poisson, expTail, pow_zero, div_one, h]
+  simp only [poisson, expTail, h]
 
+/-- `poisson t` is continuous. -/
 private lemma continuous_poisson (t : ℝ) : Continuous (poisson t) := by
   unfold poisson expTail
   fun_prop
@@ -138,6 +121,7 @@ private lemma tendsto_stirling :
   rw [Function.comp_apply, hq1, h6, ← h2, div_pow, div_pow]
   field_simp
 
+/-- The local limit `e^{-√t v} (1 + v/√t)^{⌈t⌉-1} → e^{-v²/2}`. -/
 private lemma tendsto_exp_mul_pow {ι : Type*} {l : Filter ι} {t : ι → ℝ} {v : ι → ℂ} {v₀ : ℂ}
     (ht : Tendsto t l atTop) (hv : Tendsto v l (𝓝 v₀)) :
     Tendsto (fun i ↦ Complex.exp (-(√(t i) * v i)) * (1 + v i / √(t i)) ^ (⌈t i⌉₊ - 1)) l
@@ -166,7 +150,6 @@ private lemma tendsto_exp_mul_pow {ι : Type*} {l : Filter ι} {t : ι → ℝ} 
     have h := (hd.mul hsinv).const_add 1
     rw [mul_zero, add_zero] at h
     refine h.congr' (hθ.mono fun i hi ↦ ?_)
-    have : √(t i) ≠ 0 := Real.sqrt_ne_zero'.2 hi.1
     have h2 := hi.1.ne'
     rw [← div_eq_mul_inv, div_div, Real.mul_self_sqrt hi.1.le]
     field_simp
@@ -184,7 +167,8 @@ private lemma tendsto_exp_mul_pow {ι : Type*} {l : Filter ι} {t : ι → ℝ} 
     filter_upwards [hθ, hsmall] with i hi h
     have h1 := Complex.norm_log_sub_logTaylor_le 2 (z := x i) (h.trans (by norm_num))
     have h2 : Complex.logTaylor (2 + 1) (x i) = x i - x i ^ 2 / 2 := by
-      simp [Complex.logTaylor, Finset.sum_range_succ]
+      simp only [Complex.logTaylor, Finset.sum_range_succ, Finset.sum_range_zero]
+      push_cast
       ring
     rw [h2] at h1
     have h3 : (1 - ‖x i‖)⁻¹ ≤ 2 := by
@@ -233,12 +217,14 @@ private lemma tendsto_exp_mul_pow {ι : Type*} {l : Filter ι} {t : ι → ℝ} 
 private noncomputable def poissonDeriv (t : ℝ) (v : ℂ) : ℂ :=
   -(Complex.exp (-(t + √t * v)) * ((t + √t * v) ^ (⌈t⌉₊ - 1) / ((⌈t⌉₊ - 1).factorial : ℂ))) * √t
 
+/-- The derivative of `poisson t`. -/
 private lemma hasDerivAt_poisson (t : ℝ) (v : ℂ) :
     HasDerivAt (poisson t) (poissonDeriv t v) v := by
   have h : HasDerivAt (fun v : ℂ ↦ (t : ℂ) + √t * v) (√t) v := by
     simpa using ((hasDerivAt_id v).const_mul (√t : ℂ)).const_add (t : ℂ)
-  exact (hasDerivAt_expTail _ _).comp v h
+  exact (hasDerivAt_exp_neg_mul_sum_range _ _).comp v h
 
+/-- The limit of the derivative is minus the Gaussian density. -/
 private lemma tendsto_poissonDeriv {ι : Type*} {l : Filter ι} {t : ι → ℝ} {v : ι → ℂ} {v₀ : ℂ}
     (ht : Tendsto t l atTop) (hv : Tendsto v l (𝓝 v₀)) :
     Tendsto (fun i ↦ poissonDeriv (t i) (v i)) l
@@ -323,7 +309,6 @@ private lemma poisson_tail_le {t M : ℝ} (ht : 0 < t) (hM : 0 ≤ M) (hMt : M <
       refine (mul_le_mul_of_nonneg_left hlog ht.le).trans_eq ?_
       rw [← hst]
       field_simp
-    have : -x + t = M * s := by rw [hx]; ring
     linarith
   have h10 : Real.exp (-x) * Real.exp x = 1 := by
     rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
@@ -333,6 +318,7 @@ private lemma poisson_tail_le {t M : ℝ} (ht : 0 < t) (hM : 0 ≤ M) (hMt : M <
   · refine le_trans (le_of_eq ?_) (mul_le_mul_of_nonneg_left h2 (Real.exp_pos _).le)
     rw [mul_sub, h10]
 
+/-- The distance of `poisson t (-M)` to its limit `Φ(M)`. -/
 private lemma norm_poisson_neg_sub_le {t M : ℝ} (ht : 0 < t) (hM : 0 ≤ M) (hMt : M < √t) :
     ‖poisson t (-M) - normalCdf (- -(M : ℂ))‖ ≤ Real.exp (-M ^ 2 / 2) + (1 - stdCdf M) := by
   obtain ⟨h0, h1⟩ := poisson_tail_le ht hM hMt
@@ -364,7 +350,6 @@ private lemma eventually_norm_poisson_sub_le (B : ℝ) {ε : ℝ} (hε : 0 < ε)
   obtain ⟨M, hM, hM0⟩ := ((hlim.eventually_le_const (half_pos hε)).and
     (eventually_ge_atTop 0)).exists
   set R : ℝ := max B M
-  have : 0 ≤ R := hM0.trans (le_max_right _ _)
   set δ : ℝ := ε / 2 / (2 * R + 1) with hδ
   have hδ0 : 0 < δ := by positivity
   set D : ℂ → ℂ := fun v ↦ -((√(2 * Real.pi) : ℂ)⁻¹ * Complex.exp (-v ^ 2 / 2)) with hD
@@ -405,6 +390,7 @@ private lemma eventually_norm_poisson_sub_le (B : ℝ) {ε : ℝ} (hε : 0 < ε)
   change ‖E v‖ ≤ ε
   linarith
 
+/-- `T_t(1 + vᵢ/√t) → Φ(-v₀)` if `vᵢ → v₀` and `t → ∞`. -/
 private lemma tendsto_poisson {ι : Type*} {l : Filter ι} {t : ι → ℝ} {v : ι → ℂ} {v₀ : ℂ}
     (ht : Tendsto t l atTop) (hv : Tendsto v l (𝓝 v₀)) :
     Tendsto (fun i ↦ poisson (t i) (v i)) l (𝓝 (normalCdf (-v₀))) := by
@@ -425,12 +411,14 @@ private noncomputable def localKernel (t : ℝ) (a b : ℂ) : ℂ :=
   Complex.exp (a * conj b - ‖a‖ ^ 2 / 2 - ‖b‖ ^ 2 / 2) *
     poisson t (a + conj b + a * conj b / √t)
 
+/-- `localKernel t` is continuous. -/
 private lemma continuous_localKernel (t : ℝ) :
     Continuous fun p : ℂ × ℂ ↦ localKernel t p.1 p.2 := by
   have := continuous_poisson t
   unfold localKernel
   fun_prop
 
+/-- The limit of `localKernel` is the boundary kernel `𝐅`, with moving points. -/
 private lemma tendsto_localKernel {ι : Type*} {l : Filter ι} {t : ι → ℝ} {a b : ι → ℂ}
     {a₀ b₀ : ℂ} (ht : Tendsto t l atTop) (ha : Tendsto a l (𝓝 a₀)) (hb : Tendsto b l (𝓝 b₀)) :
     Tendsto (fun i ↦ localKernel (t i) (a i) (b i)) l (𝓝 (boundaryKernel a₀ b₀)) := by
@@ -453,6 +441,7 @@ private lemma tendsto_localKernel {ι : Type*} {l : Filter ι} {t : ι → ℝ} 
   rw [boundaryKernel, ← neg_add']
   exact he.mul (tendsto_poisson ht hv)
 
+/-- The rescaled Ginibre kernel at a point of the circle is `localKernel` up to phases. -/
 private lemma corrKernel_eq_localKernel {t : ℝ} (ht : 0 < t) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1)
     (a b : ℂ) : (t : ℂ)⁻¹ * corrKernel ginibre t (z₀ * (1 + a / √t)) (z₀ * (1 + b / √t)) =
       Complex.exp (Complex.I * (√t * a.im : ℝ)) * localKernel t a b *
@@ -499,6 +488,7 @@ private lemma corrKernel_eq_localKernel {t : ℝ} (ht : 0 < t) {z₀ : ℂ} (hz�
     inv_mul_cancel_left₀ ht0, ← hs]
   ring
 
+/-- The modulus of the rescaled kernel is that of `localKernel`. -/
 private lemma norm_corrKernel_eq {t : ℝ} (ht : 0 < t) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1) (a b : ℂ) :
     ‖corrKernel ginibre t (z₀ * (1 + a / √t)) (z₀ * (1 + b / √t))‖ = t * ‖localKernel t a b‖ := by
   have h := congrArg norm (corrKernel_eq_localKernel ht hz₀ a b)
@@ -506,30 +496,13 @@ private lemma norm_corrKernel_eq {t : ℝ} (ht : 0 < t) {z₀ : ℂ} (hz₀ : �
     Complex.norm_of_nonneg ht.le, one_mul, inv_one, mul_one] at h
   rw [← h, mul_inv_cancel_left₀ ht.ne']
 
-private lemma norm_corrKernel_le {t : ℝ} (ht : 0 < t) (z w : ℂ) :
-    ‖corrKernel ginibre t z w‖ ≤ t := by
-  have h1 : ‖∑ k ∈ Finset.range ⌈t⌉₊, (t * (z * conj w)) ^ k / (k.factorial : ℂ)‖ ≤
-      Real.exp (t * (‖z‖ * ‖w‖)) := by
-    refine (norm_sum_le_of_le _ fun k _ ↦ le_of_eq ?_).trans
-      (Real.sum_le_exp_of_nonneg (by positivity) ⌈t⌉₊)
-    rw [norm_div, norm_pow, norm_mul, norm_mul, RCLike.norm_conj, RCLike.norm_natCast,
-      Complex.norm_of_nonneg ht.le]
-  have h2 : -(t * ((‖z‖ : ℂ) ^ 2 + (‖w‖ : ℂ) ^ 2) / 2) =
-      ((-(t * (‖z‖ ^ 2 + ‖w‖ ^ 2) / 2) : ℝ) : ℂ) := by
-    push_cast
-    ring
-  rw [corrKernel_ginibre ht, h2, ← Complex.ofReal_exp, norm_mul, norm_mul,
-    Complex.norm_of_nonneg ht.le, Complex.norm_of_nonneg (Real.exp_pos _).le, mul_assoc]
-  refine mul_le_of_le_one_right ht.le ?_
-  refine (mul_le_mul_of_nonneg_right h1 (Real.exp_pos _).le).trans ?_
-  rw [← Real.exp_add, Real.exp_le_one_iff]
-  nlinarith [mul_nonneg ht.le (sq_nonneg (‖z‖ - ‖w‖))]
-
+/-- `|localKernel| ≤ 1`. -/
 private lemma norm_localKernel_le {t : ℝ} (ht : 0 < t) (a b : ℂ) : ‖localKernel t a b‖ ≤ 1 := by
-  have h := norm_corrKernel_le ht (1 * (1 + a / √t)) (1 * (1 + b / √t))
+  have h := norm_corrKernel_ginibre_le ht (1 * (1 + a / √t)) (1 * (1 + b / √t))
   rw [norm_corrKernel_eq ht norm_one] at h
   exact le_of_mul_le_mul_left (h.trans_eq (mul_one t).symm) ht
 
+/-- `n ρ → ∞`. -/
 private lemma tendsto_natCast_mul {ρ : ℝ} (hρ : 0 < ρ) :
     Tendsto (fun n : ℕ ↦ (n : ℝ) * ρ) atTop atTop :=
   tendsto_natCast_atTop_atTop.atTop_mul_const hρ
@@ -621,12 +594,14 @@ private lemma eventually_boundary {ρ L : ℝ} (hρ : 0 < ρ) {ζ : ℕ → ℂ}
   · rw [norm_div, Complex.norm_of_nonneg (norm_nonneg _), div_self h3]
   · rw [div_mul_cancel₀ _ h4]
 
+/-- The rescaling `z / √n = √ρ z / √(n ρ)`. -/
 private lemma div_sqrt_natCast_eq {ρ : ℝ} (hρ : 0 < ρ) (n : ℕ) (z : ℂ) :
     z / √(n : ℝ) = √ρ * z / √((n : ℝ) * ρ) := by
   have h : (√ρ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.2 (Real.sqrt_ne_zero'.2 hρ)
   rw [Real.sqrt_mul (Nat.cast_nonneg n), Complex.ofReal_mul, mul_comm (√ρ : ℂ),
     mul_div_mul_right _ _ h]
 
+/-- The trace of the concentration operator near the boundary in the local variables. -/
 private lemma concTrace_ginibre_eq {ρ R r : ℝ} (hρ : 0 < ρ) (hR : 0 < R) {n : ℕ}
     (hn : 0 < (n : ℝ)) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1) :
     concTrace ginibre (n * ρ) (ball (z₀ * r) (R / √n)) =
@@ -640,6 +615,7 @@ private lemma concTrace_ginibre_eq {ρ R r : ℝ} (hρ : 0 < ρ) (hR : 0 < R) {n
   simp only [div_sqrt_natCast_eq hρ n, norm_corrKernel_eq ht hz₀]
   rw [integral_const_mul, mul_assoc (n : ℝ), inv_mul_cancel_left₀ hn.ne', setIntegral_ball_add]
 
+/-- The trace of the square of the concentration operator in the local variables. -/
 private lemma concTraceSq_ginibre_eq {ρ R r : ℝ} (hρ : 0 < ρ) (hR : 0 < R) {n : ℕ}
     (hn : 0 < (n : ℝ)) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1) :
     concTraceSq ginibre (n * ρ) (ball (z₀ * r) (R / √n)) =
@@ -749,6 +725,7 @@ variable {ρ : ℝ} {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}
 
 /-! ### Densities -/
 
+/-- `liminf f ≤ liminf g` if `c(R) f(R - M) ≤ g(R)` with `c → 1`. -/
 private lemma liminf_le_liminf_of_scaled {f g : ℝ → ℝ≥0∞} {c : ℝ → ℝ≥0∞} (M : ℝ)
     (hc : Tendsto c atTop (𝓝 1)) (h : ∀ᶠ R in atTop, c R * f (R - M) ≤ g R) :
     liminf f atTop ≤ liminf g atTop := by
@@ -763,6 +740,7 @@ private lemma liminf_le_liminf_of_scaled {f g : ℝ → ℝ≥0∞} {c : ℝ →
   filter_upwards [hf, h] with R hR hR'
   exact (mul_le_mul_right hR.le _).trans hR'
 
+/-- `limsup g ≤ limsup f` if `g(R) ≤ c(R) f(R + M)` with `c → 1`. -/
 private lemma limsup_le_limsup_of_scaled {f g : ℝ → ℝ≥0∞} {c : ℝ → ℝ≥0∞} (M : ℝ)
     (hc : Tendsto c atTop (𝓝 1)) (h : ∀ᶠ R in atTop, g R ≤ c R * f (R + M)) :
     limsup g atTop ≤ limsup f atTop := by
@@ -779,6 +757,7 @@ private lemma limsup_le_limsup_of_scaled {f g : ℝ → ℝ≥0∞} {c : ℝ →
   filter_upwards [hf, h] with R hR hR'
   exact hR'.trans (mul_le_mul_right hR.le _)
 
+/-- `(R + M)² / R² → 1`. -/
 private lemma tendsto_ofReal_sq_div_sq (M : ℝ) :
     Tendsto (fun R : ℝ ↦ ENNReal.ofReal ((R + M) ^ 2) / ENNReal.ofReal (R ^ 2)) atTop (𝓝 1) := by
   have h1 : Tendsto (fun R : ℝ ↦ (1 + M * R⁻¹) ^ 2) atTop (𝓝 1) := by
@@ -802,6 +781,7 @@ private lemma densityQuotient_ginibre_le {Z : ℕ → Finset ℂ} {ζ ζ' : ℕ 
     ENNReal.mul_div_cancel h0 ENNReal.ofReal_ne_top, ENNReal.div_eq_inv_mul]
   exact mul_le_mul_right (ENat.toENNReal_mono (encard_le_encard (inter_subset_inter_right _ h))) _
 
+/-- One inequality for each density when the centres move by at most `M/√n`. -/
 private lemma densities_ginibre_le {Z : ℕ → Finset ℂ} {ζ ζ' : ℕ → ℂ} {M : ℝ} (hM : 0 ≤ M)
     (h : ∀ᶠ n : ℕ in atTop, dist (ζ n) (ζ' n) ≤ M / √n) :
     lowerDensity ginibre Z ζ' ≤ lowerDensity ginibre Z ζ ∧
@@ -843,7 +823,7 @@ private lemma densities_ginibre_le {Z : ℕ → Finset ℂ} {ζ ζ' : ℕ → �
 theorem densities_ginibre_eq_of_dist_le {ζ' : ℕ → ℂ} {M : ℝ}
     (h : ∀ᶠ n : ℕ in atTop, dist (ζ n) (ζ' n) ≤ M / √n) :
     lowerDensity ginibre Z ζ = lowerDensity ginibre Z ζ' ∧
-      upperDensity ginibre Z ζ = upperDensity ginibre Z ζ' := by 
+      upperDensity ginibre Z ζ = upperDensity ginibre Z ζ' := by
   have h' : ∀ᶠ n : ℕ in atTop, dist (ζ n) (ζ' n) ≤ max M 0 / √n :=
     h.mono fun n hn ↦ hn.trans (div_le_div_of_nonneg_right (le_max_left _ _) (Real.sqrt_nonneg _))
   have h'' : ∀ᶠ n : ℕ in atTop, dist (ζ' n) (ζ n) ≤ max M 0 / √n := by
@@ -854,9 +834,11 @@ theorem densities_ginibre_eq_of_dist_le {ζ' : ℕ → ℂ} {M : ℝ}
 
 /-! ### Lemma 2.6 -/
 
+/-- A point of the closed unit disc is in the droplet. -/
 private lemma mem_droplet_ginibre {z : ℂ} (hz : ‖z‖ ≤ 1) : z ∈ droplet ginibre := by
   rwa [droplet_ginibre, mem_closedBall_zero_iff]
 
+/-- `1 - |z| ≤ dist(z, ℂ ∖ S)` for the Ginibre potential. -/
 private lemma one_sub_norm_le_infDist {z : ℂ} :
     1 - ‖z‖ ≤ infDist z (droplet ginibre)ᶜ := by
   have hne : (droplet ginibre)ᶜ.Nonempty := ⟨2, by
@@ -868,12 +850,14 @@ private lemma one_sub_norm_le_infDist {z : ℂ} :
   rw [dist_comm, dist_eq_norm]
   linarith
 
+/-- If `√n (1 - |ζₙ|) → ∞`, then `√n dist(ζₙ, ℂ ∖ S)` is eventually large. -/
 private lemma eventually_le_infDist {ζ : ℕ → ℂ}
     (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop atTop) (M : ℝ) :
     ∀ᶠ n : ℕ in atTop, M ≤ √n * infDist (ζ n) (droplet ginibre)ᶜ :=
   (hL.eventually_ge_atTop M).mono fun _ hn ↦
     hn.trans (mul_le_mul_of_nonneg_left one_sub_norm_le_infDist (Real.sqrt_nonneg _))
 
+/-- The norm on the plane is controlled by the norm on the droplet, for large `n`. -/
 private lemma eventually_mass_ginibre {ρ : ℝ} (hρ : 0 < ρ) : ∃ C : ℝ, ∀ᶠ n : ℕ in atTop,
     ∀ f ∈ weightedPoly ginibre (n * ρ), ∫ z, ‖f z‖ ^ 2 ∂areaMeasure ≤
       C * ∫ z in droplet ginibre, ‖f z‖ ^ 2 ∂areaMeasure := by
@@ -882,22 +866,11 @@ private lemma eventually_mass_ginibre {ρ : ℝ} (hρ : 0 < ρ) : ∃ C : ℝ, �
   rw [droplet_ginibre]
   exact hC _ (le_mul_of_one_le_left hρ.le (Nat.one_le_cast.2 hn)) f hf
 
-private lemma eventually_pos_natCast_mul {ρ : ℝ} (hρ : 0 < ρ) :
-    ∀ᶠ n : ℕ in atTop, 0 < (n : ℝ) * ρ :=
-  (tendsto_natCast_mul hρ).eventually_gt_atTop 0
-
+/-- A family of class `M` is uniformly separated. -/
 private lemma isUniformlySeparated_of_isMFamily {ρ : ℝ} {Z : ℕ → Finset ℂ}
     (hZ : IsMFamily ginibre ρ Z) : IsUniformlySeparated Z := by
   obtain ⟨-, s, hs, hsep, -⟩ := hZ
   exact ⟨2 * s, by positivity, hsep⟩
-
-private lemma tendsto_linear_div_sq (a b : ℝ) :
-    Tendsto (fun R : ℝ ↦ (a * R + b) / R ^ 2) atTop (𝓝 0) := by
-  have h := (tendsto_inv_atTop_zero.const_mul a).add
-    ((tendsto_inv_atTop_zero.pow 2).const_mul b)
-  rw [mul_zero, zero_pow two_ne_zero, mul_zero, add_zero] at h
-  refine h.congr' ((eventually_gt_atTop (0 : ℝ)).mono fun R hR ↦ ?_)
-  field_simp
 
 /-- The error term in the trace estimates near the boundary. -/
 private lemma exists_boundary_trace {ρ L : ℝ} (hρ : 0 < ρ) {ζ : ℕ → ℂ}
@@ -966,9 +939,9 @@ private lemma exists_bulk_trace {ρ : ℝ} (hρ : 0 < ρ) {ζ : ℕ → ℂ} (h�
   have hCR : C * R ≤ |C| * R := mul_le_mul_of_nonneg_right (le_abs_self C) (by linarith)
   have h0 : 0 ≤ |C| * R := mul_nonneg (abs_nonneg _) (by linarith)
   rw [lap_ginibre, mul_one] at h3 ⊢
-  have : ρ * R ^ 2 = R ^ 2 * ρ := mul_comm _ _
   refine ⟨?_, ?_, ?_⟩ <;> linarith
 
+/-- The trace estimates give a lower bound of the density of an `M`-family. -/
 private lemma le_lowerDensity_ginibre {ρ a : ℝ} (hρ : 0 < ρ) {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}
     (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1) {E : ℝ → ℝ}
     (hE : Tendsto (fun R ↦ E R / R ^ 2) atTop (𝓝 0))
@@ -985,6 +958,7 @@ private lemma le_lowerDensity_ginibre {ρ a : ℝ} (hρ : 0 < ρ) {Z : ℕ → F
   filter_upwards [eventually_gt_atTop (0 : ℝ)] with R hR
   exact h.mono fun n hn ↦ hn _ (mem_droplet_ginibre (hζ n)) R hR
 
+/-- The trace estimates give an upper bound of the density of an interpolating family. -/
 private lemma upperDensity_ginibre_le {ρ a : ℝ} (hρ : 0 < ρ) {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}
     (hZS : ∀ n, (Z n : Set ℂ) ⊆ closedBall 0 1) (hZ : IsInterpolating ginibre ρ Z)
     (hζ : ∀ n, ‖ζ n‖ ≤ 1) {E : ℝ → ℝ} (hE : Tendsto (fun R ↦ E R / R ^ 2) atTop (𝓝 0))
@@ -1005,7 +979,7 @@ private lemma upperDensity_ginibre_le {ρ a : ℝ} (hρ : 0 < ρ) {Z : ℕ → F
 /-- **Lemma 2.6 (1)**, `L = +∞`. -/
 theorem lemma2_6_i_top (hρ : 0 < ρ) (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1)
     (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop atTop) :
-    ENNReal.ofReal ρ ≤ lowerDensity ginibre Z ζ := by 
+    ENNReal.ofReal ρ ≤ lowerDensity ginibre Z ζ := by
   obtain ⟨E, hE, htr⟩ := exists_bulk_trace hρ hζ hL
   exact le_lowerDensity_ginibre hρ hZ hζ hE
     (htr.mono fun R h ↦ h.mono fun n hn ↦ ⟨hn.1, hn.2.2⟩)
@@ -1013,7 +987,7 @@ theorem lemma2_6_i_top (hρ : 0 < ρ) (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n
 /-- **Lemma 2.6 (1)**, `L < +∞`. -/
 theorem lemma2_6_i (hρ : 0 < ρ) (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1) {L : ℝ}
     (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop (𝓝 L)) :
-    ENNReal.ofReal (ρ / 2) ≤ lowerDensity ginibre Z ζ := by 
+    ENNReal.ofReal (ρ / 2) ≤ lowerDensity ginibre Z ζ := by
   obtain ⟨E, hE, htr⟩ := exists_boundary_trace hρ hL
   exact le_lowerDensity_ginibre hρ hZ hζ hE
     (htr.mono fun R h ↦ h.mono fun n hn ↦ ⟨hn.1, hn.2.2⟩)
@@ -1022,7 +996,7 @@ theorem lemma2_6_i (hρ : 0 < ρ) (hZ : IsMFamily ginibre ρ Z) (hζ : ∀ n, �
 theorem lemma2_6_ii_top (hρ : 0 < ρ) (hZS : ∀ n, (Z n : Set ℂ) ⊆ closedBall 0 1)
     (hZ : IsInterpolating ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1)
     (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop atTop) :
-    upperDensity ginibre Z ζ ≤ ENNReal.ofReal ρ := by 
+    upperDensity ginibre Z ζ ≤ ENNReal.ofReal ρ := by
   obtain ⟨E, hE, htr⟩ := exists_bulk_trace hρ hζ hL
   exact upperDensity_ginibre_le hρ hZS hZ hζ hE
     (htr.mono fun R h ↦ h.mono fun n hn ↦ ⟨hn.2.1, hn.2.2⟩)
@@ -1031,7 +1005,7 @@ theorem lemma2_6_ii_top (hρ : 0 < ρ) (hZS : ∀ n, (Z n : Set ℂ) ⊆ closedB
 theorem lemma2_6_ii (hρ : 0 < ρ) (hZS : ∀ n, (Z n : Set ℂ) ⊆ closedBall 0 1)
     (hZ : IsInterpolating ginibre ρ Z) (hζ : ∀ n, ‖ζ n‖ ≤ 1) {L : ℝ}
     (hL : Tendsto (fun n : ℕ ↦ √n * (1 - ‖ζ n‖)) atTop (𝓝 L)) :
-    upperDensity ginibre Z ζ ≤ ENNReal.ofReal (ρ / 2) := by 
+    upperDensity ginibre Z ζ ≤ ENNReal.ofReal (ρ / 2) := by
   obtain ⟨E, hE, htr⟩ := exists_boundary_trace hρ hL
   exact upperDensity_ginibre_le hρ hZS hZ hζ hE
     (htr.mono fun R h ↦ h.mono fun n hn ↦ ⟨hn.2.1, hn.2.2⟩)

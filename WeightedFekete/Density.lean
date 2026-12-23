@@ -10,7 +10,8 @@ public import WeightedFekete.Landau
 /-!
 # Beurling–Landau densities of `M`-families and of interpolating families
 
-Section 5: the two parts of Lemma 2.4.
+Section 5: the two parts of Lemma 2.4, and elementary facts on the densities and the limits in `n`
+and `R` that are used with them.
 -/
 
 public section
@@ -38,7 +39,7 @@ private theorem tendsto_abs_div_sq {E : ℝ → ℝ} (hE : Tendsto (fun R ↦ E 
   rw [abs_div, abs_of_nonneg (sq_nonneg R), div_div, mul_comm]
 
 /-- A linear function of `R` is `o(R²)`. -/
-private theorem tendsto_linear_div_sq (a b : ℝ) :
+theorem tendsto_linear_div_sq (a b : ℝ) :
     Tendsto (fun R : ℝ ↦ (a * R + b) / R ^ 2) atTop (𝓝 0) := by
   have h := (tendsto_inv_atTop_zero.const_mul a).add
     ((tendsto_inv_atTop_zero.pow 2).const_mul (b : ℝ))
@@ -75,11 +76,32 @@ private theorem mem_innerDroplet_of_le {n : ℕ} {z : ℂ} (hz : z ∈ droplet Q
   have : 0 ≤ logScale n := div_nonneg (sq_nonneg _) (Real.sqrt_nonneg _)
   exact ⟨hz, by linarith⟩
 
+/-- The levels `n ρ` are positive for large `n`. -/
+theorem eventually_pos_natCast_mul {ρ : ℝ} (hρ : 0 < ρ) : ∀ᶠ n : ℕ in atTop, 0 < (n : ℝ) * ρ :=
+  (tendsto_natCast_atTop_atTop.atTop_mul_const hρ).eventually_gt_atTop 0
+
 /-- `D⁻ ≤ D⁺`. -/
 theorem lowerDensity_le_upperDensity (Q : ℂ → WithTop ℝ) (Z : ℕ → Finset ℂ) (ζ : ℕ → ℂ) :
-    lowerDensity Q Z ζ ≤ upperDensity Q Z ζ := by
-  exact (liminf_le_liminf (Eventually.of_forall fun _ ↦ liminf_le_limsup)).trans
-    liminf_le_limsup
+    lowerDensity Q Z ζ ≤ upperDensity Q Z ζ :=
+  (liminf_le_liminf (Eventually.of_forall fun _ ↦ liminf_le_limsup)).trans liminf_le_limsup
+
+/-- If `ρ α` is a lower bound of the lower density for all `ρ < 1`, and an upper bound of the upper
+density for all `ρ > 1`, then both densities are `α`. -/
+theorem densities_eq_of_forall {α : ℝ}
+    (hlow : ∀ ρ, 0 < ρ → ρ < 1 → ENNReal.ofReal (ρ * α) ≤ lowerDensity Q Z ζ)
+    (hup : ∀ ρ, 1 < ρ → upperDensity Q Z ζ ≤ ENNReal.ofReal (ρ * α)) :
+    lowerDensity Q Z ζ = ENNReal.ofReal α ∧ upperDensity Q Z ζ = ENNReal.ofReal α := by
+  have ht : Tendsto (fun ρ : ℝ ↦ ENNReal.ofReal (ρ * α)) (𝓝 1) (𝓝 (ENNReal.ofReal α)) := by
+    have h := ENNReal.tendsto_ofReal ((tendsto_id (x := 𝓝 (1 : ℝ))).mul_const α)
+    rwa [one_mul] at h
+  have h1 : ENNReal.ofReal α ≤ lowerDensity Q Z ζ := by
+    refine le_of_tendsto (ht.mono_left (nhdsWithin_le_nhds (s := Iio 1))) ?_
+    filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ using hlow ρ hρ.1 hρ.2
+  have h2 : upperDensity Q Z ζ ≤ ENNReal.ofReal α := by
+    refine ge_of_tendsto (ht.mono_left (nhdsWithin_le_nhds (s := Ioi 1))) ?_
+    exact eventually_mem_nhdsWithin.mono hup
+  have h3 := lowerDensity_le_upperDensity Q Z ζ
+  exact ⟨le_antisymm (h3.trans h2) h1, le_antisymm h2 (h1.trans h3)⟩
 
 /-- A lower bound of the counting function gives a lower bound of the density. -/
 theorem le_lowerDensity {a : ℝ} {E : ℝ → ℝ} (hE : Tendsto (fun R ↦ E R / R ^ 2) atTop (𝓝 0))
@@ -209,8 +231,6 @@ theorem upperDensity_le_of_trace {t : ℕ → ℝ} (hQ : IsAdmissible Q) (ht : �
       rw [abs_mul, abs_mul, abs_of_nonneg hl0, mul_comm |2 * s * R + s ^ 2|, ← mul_assoc]
       gcongr
       exact hl.2.2.2
-    have : a * ((R + s) ^ 2 * lap Q (ζ n)) =
-        a * (R ^ 2 * lap Q (ζ n)) + a * ((2 * s * R + s ^ 2) * lap Q (ζ n)) := by ring
     linarith
 
 namespace IsAdmissible
@@ -225,12 +245,8 @@ theorem lemma2_4_i (hQ : IsAdmissible Q) (hρ : 0 < ρ) (hZ : IsInnerMFamily Q �
   obtain ⟨s, -, γ, hγ, h43⟩ := hQ.lemma4_3 hρ hZ
   obtain ⟨C, h73⟩ := hQ.lemma7_3 hρ
   obtain ⟨r₀, c₀, K, hr₀, -, hc₀, -, -, hb, -⟩ := hQ.exists_local_bounds
-  have ht : ∀ᶠ n : ℕ in atTop, (0 : ℝ) < n * ρ := by
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    have : (0 : ℝ) < n := by exact_mod_cast hn
-    positivity
   refine le_lowerDensity_of_trace (t := fun n ↦ n * ρ) (s := s) (E := fun R ↦ |C| * R + 1)
-    hQ ht hZ.2.1 hζ hγ ?_ (tendsto_linear_div_sq _ _) ?_
+    hQ (eventually_pos_natCast_mul hρ) hZ.2.1 hζ hγ ?_ (tendsto_linear_div_sq _ _) ?_
   · filter_upwards [eventually_gt_atTop 0] with R hR
     filter_upwards [h43 R hR, hζ, hd] with n hn hz hdz
     exact hn _ hz hdz
@@ -265,12 +281,8 @@ theorem lemma2_4_ii (hQ : IsAdmissible Q) (hρ : 0 < ρ) (hZS : ∀ n, (Z n : Se
   obtain ⟨s, -, δ, hδ, h44⟩ := hQ.lemma4_4 hρ hZS hZ
   obtain ⟨C, h73⟩ := hQ.lemma7_3 hρ
   obtain ⟨r₀, c₀, K, hr₀, -, hc₀, -, -, hb, -⟩ := hQ.exists_local_bounds
-  have ht : ∀ᶠ n : ℕ in atTop, (0 : ℝ) < n * ρ := by
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    have : (0 : ℝ) < n := by exact_mod_cast hn
-    positivity
   refine upperDensity_le_of_trace (t := fun n ↦ n * ρ) (s := s) (E := fun R ↦ |C| * R + 1)
-    hQ ht hζ hδ ?_ (tendsto_linear_div_sq _ _) ?_
+    hQ (eventually_pos_natCast_mul hρ) hζ hδ ?_ (tendsto_linear_div_sq _ _) ?_
   · refine Eventually.of_forall fun R ↦ ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
     exact h44 n hn _ R
@@ -308,12 +320,8 @@ theorem lemma2_4_i_strong (hQ : IsAdmissible Q) (hρ : 0 < ρ)
     ENNReal.ofReal ρ ≤ lowerDensity Q Z ζ := by
   obtain ⟨s', -, γ, hγ, h43⟩ := hQ.lemma4_3_strong hρ hZS hs hC
   obtain ⟨C₁, htr⟩ := hQ.exists_trace_estimates hρ
-  have ht : ∀ᶠ n : ℕ in atTop, (0 : ℝ) < n * ρ := by
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    have : (0 : ℝ) < n := by exact_mod_cast hn
-    positivity
   refine le_lowerDensity_of_trace (t := fun n ↦ n * ρ) (s := s') (E := fun R ↦ |C₁| * R + 1)
-    hQ ht hs hζ hγ ?_ (tendsto_linear_div_sq _ _) ?_
+    hQ (eventually_pos_natCast_mul hρ) hs hζ hγ ?_ (tendsto_linear_div_sq _ _) ?_
   · filter_upwards [eventually_gt_atTop 0] with R hR
     obtain ⟨M', h⟩ := h43 R hR
     filter_upwards [h, hζ, hd.eventually_ge_atTop M'] with n hn hz hdz
@@ -335,12 +343,8 @@ theorem lemma2_4_ii_strong (hQ : IsAdmissible Q) (hρ : 0 < ρ)
     upperDensity Q Z ζ ≤ ENNReal.ofReal ρ := by
   obtain ⟨s, -, δ, hδ, h44⟩ := hQ.lemma4_4 hρ hZS hZ
   obtain ⟨C₁, htr⟩ := hQ.exists_trace_estimates hρ
-  have ht : ∀ᶠ n : ℕ in atTop, (0 : ℝ) < n * ρ := by
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    have : (0 : ℝ) < n := by exact_mod_cast hn
-    positivity
   refine upperDensity_le_of_trace (t := fun n ↦ n * ρ) (s := s) (E := fun R ↦ |C₁| * R + 1)
-    hQ ht hζ hδ ?_ (tendsto_linear_div_sq _ _) ?_
+    hQ (eventually_pos_natCast_mul hρ) hζ hδ ?_ (tendsto_linear_div_sq _ _) ?_
   · refine Eventually.of_forall fun R ↦ ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
     exact h44 n hn _ R

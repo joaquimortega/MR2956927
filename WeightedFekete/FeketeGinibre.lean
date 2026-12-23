@@ -37,6 +37,7 @@ variable {F : ℕ → Finset ℂ}
 
 /-! ### Separated sets -/
 
+/-- `(1 + |x|)⁻³` is integrable on the plane. -/
 private lemma integrable_inv_one_add_norm_pow_three :
     Integrable (fun x : ℂ ↦ ((1 + ‖x‖) ^ 3)⁻¹) volume := by
   have h := integrable_one_add_norm (E := ℂ) (μ := volume) (r := 3)
@@ -45,6 +46,7 @@ private lemma integrable_inv_one_add_norm_pow_three :
   have hx : (0 : ℝ) ≤ 1 + ‖x‖ := by positivity
   simp only [Real.rpow_neg hx, Real.rpow_ofNat]
 
+/-- The integral of `(1 + √n |z - x|)⁻³` scales as `n⁻¹`. -/
 private lemma integral_inv_one_add_mul_dist {n : ℕ} (hn : 1 ≤ n) (z : ℂ) :
     Integrable (fun x : ℂ ↦ ((1 + √n * ‖z - x‖) ^ 3)⁻¹) volume ∧
       ∫ x : ℂ, ((1 + √n * ‖z - x‖) ^ 3)⁻¹ = (n : ℝ)⁻¹ * ∫ x : ℂ, ((1 + ‖x‖) ^ 3)⁻¹ := by
@@ -65,7 +67,6 @@ private lemma exists_sum_inv_one_add_mul_dist_le {s : ℝ} (hs : 0 < s) : ∃ B 
     ∀ n : ℕ, 1 ≤ n → ∀ Z : Finset ℂ, (∀ a ∈ Z, ∀ b ∈ Z, a ≠ b → s / √n < dist a b) →
       ∀ z, ∑ a ∈ Z, ((1 + √n * ‖z - a‖) ^ 3)⁻¹ ≤ B := by
   set I := ∫ x : ℂ, ((1 + ‖x‖) ^ 3)⁻¹ with hI
-  have : 0 ≤ I := integral_nonneg fun x ↦ by positivity
   refine ⟨(1 + s / 2) ^ 3 * I / (Real.pi * (s / 2) ^ 2), by positivity, fun n hn Z hZ z ↦ ?_⟩
   have hsn : 0 < √(n : ℝ) := by positivity
   have hn0 : (0 : ℝ) < n := by positivity
@@ -122,39 +123,11 @@ private lemma exists_sum_inv_one_add_mul_dist_le {s : ℝ} (hs : 0 < s) : ∃ B 
 
 /-! ### The Ginibre kernel -/
 
-private lemma gapWeight_ginibre_le_one {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
-    gapWeight ginibre t z ≤ 1 := by
-  unfold gapWeight
-  split_ifs with h
-  · exact zero_le_one
-  have h1 := isAdmissible_ginibre.equilibriumPotential_le z
-  have h2 : equilibriumPotential ginibre z ≤ finitePart ginibre z := WithTop.coe_le_coe.1 h1
-  exact Real.exp_le_one_iff.2 (neg_nonpos.2 (mul_nonneg ht (sub_nonneg.2 h2)))
-
+/-- The Ginibre kernel is continuous. -/
 private lemma continuous_corrKernel_ginibre {t : ℝ} (ht : 0 < t) :
     Continuous fun p : ℂ × ℂ ↦ corrKernel ginibre t p.1 p.2 := by
   simp only [corrKernel_ginibre ht]
   fun_prop
-
-private lemma norm_corrKernel_comm {t : ℝ} (ht : 0 < t) (z w : ℂ) :
-    ‖corrKernel ginibre t z w‖ = ‖corrKernel ginibre t w z‖ := by
-  have hH := isAdmissible_ginibre.isL2Space_weightedPoly ht
-  rw [corrKernel, ← hH.conj_kernel, RCLike.norm_conj, corrKernel]
-
-/-- The global bound `|𝐊ₜ| ≤ M t`. -/
-private lemma exists_norm_corrKernel_ginibre_le : ∃ M : ℝ, 0 ≤ M ∧ ∀ t : ℝ, 1 ≤ t → ∀ z w,
-    ‖corrKernel ginibre t z w‖ ≤ M * t := by
-  obtain ⟨C, hC, h⟩ := isAdmissible_ginibre.lemma2_10_i one_pos
-  refine ⟨C, hC.le, fun t ht z w ↦ (h t ht z w).trans ?_⟩
-  have h0 : ∀ x, 0 ≤ gapWeight ginibre (t / 2) x := fun x ↦ by
-    unfold gapWeight
-    split_ifs
-    exacts [le_rfl, (Real.exp_pos _).le]
-  have ht2 : 0 ≤ t / 2 := by linarith
-  have hCt : 0 ≤ C * t := mul_nonneg hC.le (by linarith)
-  exact (mul_le_of_le_one_right (mul_nonneg hCt (h0 z))
-    (gapWeight_ginibre_le_one ht2 w)).trans
-      (mul_le_of_le_one_right hCt (gapWeight_ginibre_le_one ht2 z))
 
 /-- `∫ |K(z, a)|² dA(z) = K(a, a)`, for a function dominated by `D |K(·, a)|²`. -/
 private lemma integral_norm_le_of_le_kernel_sq {t : ℝ} (ht : 0 < t) {a : ℂ} {L : ℂ → ℂ}
@@ -162,19 +135,12 @@ private lemma integral_norm_le_of_le_kernel_sq {t : ℝ} (ht : 0 < t) {a : ℂ} 
     {D : ℝ} (hD : 0 ≤ D) (h : ∀ z ∈ U, ‖L z‖ ≤ D * ‖corrKernel ginibre t z a‖ ^ 2) :
     IntegrableOn L U areaMeasure ∧
       ∫ z in U, ‖L z‖ ∂areaMeasure ≤ D * ‖corrKernel ginibre t a a‖ := by
-  have hH := isAdmissible_ginibre.isL2Space_weightedPoly ht
-  have hK : MemLp (fun z ↦ corrKernel ginibre t z a) 2 areaMeasure :=
-    hH.memLp _ (hH.kernel_mem a)
-  have hi : Integrable (fun z ↦ ‖corrKernel ginibre t z a‖ ^ 2) areaMeasure :=
-    (memLp_two_iff_integrable_sq_norm hK.aestronglyMeasurable).1 hK
+  have hsymm (z : ℂ) : ‖corrKernel ginibre t z a‖ = ‖corrKernel ginibre t a z‖ :=
+    norm_corrKernel_comm isAdmissible_ginibre ht z a
+  have hi : Integrable (fun z ↦ ‖corrKernel ginibre t z a‖ ^ 2) areaMeasure := by
+    simpa only [hsymm] using integrable_norm_corrKernel_sq isAdmissible_ginibre ht a
   have hI : ∫ z, ‖corrKernel ginibre t z a‖ ^ 2 ∂areaMeasure = ‖corrKernel ginibre t a a‖ := by
-    have h1 := hH.integral_norm_kernel_sq a
-    have h2 : ∫ z, ‖corrKernel ginibre t z a‖ ^ 2 ∂areaMeasure =
-        ∫ z, ‖corrKernel ginibre t a z‖ ^ 2 ∂areaMeasure := by
-      simp only [norm_corrKernel_comm ht _ a]
-    have h3 := congrArg norm h1
-    rw [Complex.norm_real, Real.norm_of_nonneg (integral_nonneg fun z ↦ sq_nonneg _)] at h3
-    exact h2.trans h3
+    simpa only [hsymm] using integral_norm_corrKernel_sq isAdmissible_ginibre ht a
   have hae : ∀ᵐ z ∂areaMeasure.restrict U, ‖L z‖ ≤ D * ‖corrKernel ginibre t z a‖ ^ 2 :=
     ae_restrict_of_forall_mem hU h
   have hLi : IntegrableOn L U areaMeasure := (hi.integrableOn.const_mul D).mono' hm hae
@@ -221,6 +187,7 @@ private lemma exists_norm_corrKernel_div_le {ε : ℝ} (hε : 0 < ε) (σ : ℝ)
 
 /-! ### Fekete sets -/
 
+/-- A Fekete set of the Ginibre potential lies in the closed unit disc. -/
 private lemma fekete_subset_closedBall {n : ℕ} {G : Finset ℂ} (hG : IsFekete ginibre n G) :
     (G : Set ℂ) ⊆ closedBall 0 1 :=
   droplet_ginibre ▸ isAdmissible_ginibre.theorem1_1_subset hG
@@ -235,11 +202,9 @@ private lemma exists_sampling_large (hF : ∀ n, IsFekete ginibre n (F n)) {ρ :
   set ε := (1 - ρ) / 3 with hε
   have hε0 : 0 < ε := by rw [hε]; linarith
   obtain ⟨c, P, hc, hP, hdiv⟩ := exists_norm_corrKernel_div_le hε0 σ
-  obtain ⟨M, hM, hKM⟩ := exists_norm_corrKernel_ginibre_le
   obtain ⟨B, hB, hsum⟩ := exists_sum_inv_one_add_mul_dist_le hs₀
-  refine ⟨M ^ 2 / (c ^ 3 * ε) * (P ^ 3 * B), fun n hn hnε f hf ↦ ?_⟩
+  refine ⟨1 / (c ^ 3 * ε) * (P ^ 3 * B), fun n hn hnε f hf ↦ ?_⟩
   have ht0 : 0 < (n : ℝ) * ε := one_pos.trans_le hnε
-  have : (0 : ℝ) < n := by exact_mod_cast hn
   set K := corrKernel ginibre (n * ε) with hK
   obtain ⟨l, hl, -, hle, hrep⟩ := isAdmissible_ginibre.exists_lagrange (hF n)
   set U := closedBall (0 : ℂ) (1 + σ / √n)
@@ -271,9 +236,9 @@ private lemma exists_sampling_large (hF : ∀ n, IsFekete ginibre n (F n)) {ρ :
     ((isAdmissible_ginibre.isL2Space_weightedPoly
       (by exact_mod_cast hn : (0 : ℝ) < n)).memLp _ (hl a ha)).aestronglyMeasurable
   have hl1 : ∀ a ∈ F n, ∀ z, ‖l a z‖ ≤ 1 := fun a ha z ↦
-    (hle a ha z).trans (gapWeight_ginibre_le_one (by positivity) z)
+    (hle a ha z).trans (gapWeight_le_one isAdmissible_ginibre (by positivity) z)
   have hL1 : ∀ a ∈ F n, IntegrableOn (L a) U areaMeasure ∧
-      ∫ z in U, ‖L a z‖ ∂areaMeasure ≤ M ^ 2 / (c ^ 3 * ε) / n := by
+      ∫ z in U, ‖L a z‖ ∂areaMeasure ≤ 1 / (c ^ 3 * ε) / n := by
     intro a ha
     have hcont := continuous_corrKernel_ginibre ht0
     have hm : AEStronglyMeasurable (L a) (areaMeasure.restrict U) := by
@@ -281,14 +246,14 @@ private lemma exists_sampling_large (hF : ∀ n, IsFekete ginibre n (F n)) {ρ :
         ((hcont.comp (by fun_prop : Continuous fun z : ℂ ↦ (a, z))).measurable.div
           (hcont.comp (by fun_prop : Continuous fun z : ℂ ↦ (z, z))).measurable).pow_const 3
       exact h1.aestronglyMeasurable.mul (hlm a ha).restrict
-    have hbound : ∀ z ∈ U, ‖L a z‖ ≤ M * (n * ε) / (c * (n * ε)) ^ 3 * ‖K z a‖ ^ 2 := by
+    have hbound : ∀ z ∈ U, ‖L a z‖ ≤ (n * ε) / (c * (n * ε)) ^ 3 * ‖K z a‖ ^ 2 := by
       intro z hz
       have h1 := (hdiv n hnε z hz).1
       rw [← hK] at h1
-      have h2 : ‖K z a‖ ≤ M * (n * ε) := hKM _ hnε z a
+      have h2 : ‖K z a‖ ≤ (n * ε) := norm_corrKernel_ginibre_le ht0 z a
       calc ‖L a z‖ = ‖K z a‖ ^ 3 / ‖K z z‖ ^ 3 * ‖l a z‖ := by
             simp only [hL, norm_mul, norm_pow, norm_div, div_pow, hK,
-              norm_corrKernel_comm ht0 a z]
+              norm_corrKernel_comm isAdmissible_ginibre ht0 a z]
         _ ≤ ‖K z a‖ ^ 3 / (c * (n * ε)) ^ 3 * 1 := by
           gcongr
           exact hl1 a ha z
@@ -297,7 +262,7 @@ private lemma exists_sampling_large (hF : ∀ n, IsFekete ginibre n (F n)) {ρ :
     obtain ⟨hi, hint⟩ := integral_norm_le_of_le_kernel_sq ht0 measurableSet_closedBall hm
       (by positivity) hbound
     refine ⟨hi, hint.trans ?_⟩
-    have h3 : ‖K a a‖ ≤ M * (n * ε) := hKM _ hnε a a
+    have h3 : ‖K a a‖ ≤ (n * ε) := norm_corrKernel_ginibre_le ht0 a a
     refine (mul_le_mul_of_nonneg_left h3 (by positivity)).trans_eq ?_
     have hε' : ε ≠ 0 := hε0.ne'
     field_simp
@@ -309,7 +274,8 @@ private lemma exists_sampling_large (hF : ∀ n, IsFekete ginibre n (F n)) {ρ :
       have h1 := (hdiv n hnε z hz).2 z hz a haU
       rw [← hK] at h1
       calc ‖L a z‖ = (‖K z a‖ / ‖K z z‖) ^ 3 * ‖l a z‖ := by
-            simp only [hL, norm_mul, norm_pow, norm_div, hK, norm_corrKernel_comm ht0 a z]
+            simp only [hL, norm_mul, norm_pow, norm_div, hK,
+              norm_corrKernel_comm isAdmissible_ginibre ht0 a z]
         _ ≤ (P * (1 + √n * ‖z - a‖)⁻¹) ^ 3 * 1 := by
           gcongr
           exact hl1 a ha z
@@ -386,7 +352,8 @@ private lemma exists_interpolation_of_lagrange {t : ℝ} (ht : 0 < t) {Z : Finse
     have h4 := isAdmissible_ginibre.lemma2_8 ht (hmem d) hD z
     rw [hdz, Complex.norm_real,
       Real.norm_of_nonneg (Finset.sum_nonneg fun _ _ ↦ norm_nonneg _)] at h4
-    exact h4.trans (mul_le_of_le_one_right hB (gapWeight_ginibre_le_one (by positivity) z))
+    exact h4.trans (mul_le_of_le_one_right hB
+      (gapWeight_le_one isAdmissible_ginibre (by positivity) z))
   refine ⟨_, hmem c, fun b hb ↦ ?_, ?_⟩
   · rw [Finset.sum_eq_single b]
     · rw [hδ b hb b hb, ite_eq_left rfl, mul_one]
@@ -398,12 +365,6 @@ private lemma exists_interpolation_of_lagrange {t : ℝ} (ht : 0 < t) {Z : Finse
     (fun a ha ↦ by rw [setIntegral_univ]; exact h1 a ha) (fun z _ ↦ hall z) c
   rwa [setIntegral_univ] at h5
 
-private lemma expWeight_ginibre_mem {τ : ℝ} (hτ : 0 < τ) :
-    (fun z ↦ (expWeight ginibre (τ / 2) z : ℂ)) ∈ weightedPoly ginibre τ := by
-  refine Submodule.mem_map.2 ⟨1, ?_, by funext z; simp⟩
-  rw [Polynomial.mem_degreeLT, Polynomial.degree_one]
-  exact_mod_cast Nat.ceil_pos.2 hτ
-
 /-- Interpolation for a single `n`, with a constant depending on `n` (used for small `n`). -/
 private lemma exists_interpolation_const {n : ℕ} (hn : 1 ≤ n) {G : Finset ℂ}
     (hG : IsFekete ginibre n G) {ρ : ℝ} (hρ : 1 < ρ) : ∃ D : ℝ, 0 ≤ D ∧ ∀ c : ℂ → ℂ,
@@ -412,12 +373,11 @@ private lemma exists_interpolation_const {n : ℕ} (hn : 1 ≤ n) {G : Finset �
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
   set τ := (n : ℝ) * (ρ - 1) / 2 with hτ
   have hτ0 : 0 < τ := by
-    have : 0 < ρ - 1 := by linarith
     positivity
   set e : ℂ → ℂ := fun z ↦ (expWeight ginibre (τ / 2) z : ℂ) with he
   have he0 : ∀ z, expWeight ginibre (τ / 2) z = Real.exp (-(τ / 2 * ‖z‖ ^ 2)) := fun z ↦
     ite_eq_right WithTop.coe_ne_top
-  have hemem : e ∈ weightedPoly ginibre τ := expWeight_ginibre_mem hτ0
+  have hemem : e ∈ weightedPoly ginibre τ := expWeight_mem_weightedPoly ginibre hτ0
   set h : ℂ → ℂ := e * e with hh
   set p : ℂ → ℝ := fun z ↦ ‖e z‖ ^ 2 with hp
   have hhp : ∀ z, ‖h z‖ = p z := fun z ↦ by simp [hh, hp, sq]
@@ -433,7 +393,7 @@ private lemma exists_interpolation_const {n : ℕ} (hn : 1 ≤ n) {G : Finset �
     exact (memLp_two_iff_integrable_sq_norm h1.aestronglyMeasurable).1 h1
   obtain ⟨l, hl, hδ, hle, -⟩ := isAdmissible_ginibre.exists_lagrange hG
   have hl1 : ∀ a ∈ G, ∀ z, ‖l a z‖ ≤ 1 := fun a ha z ↦
-    (hle a ha z).trans (gapWeight_ginibre_le_one (by positivity) z)
+    (hle a ha z).trans (gapWeight_le_one isAdmissible_ginibre (by positivity) z)
   set L : ℂ → ℂ → ℂ := fun a ↦ (h a)⁻¹ • (l a * h) with hL
   have hdeg : (n : ℝ) + (τ + τ) = n * ρ := by rw [hτ]; ring
   have hLmem : ∀ a ∈ G, L a ∈ weightedPoly ginibre (n * ρ) := fun a ha ↦
@@ -478,16 +438,15 @@ private lemma exists_interpolation_large (hF : ∀ n, IsFekete ginibre n (F n)) 
   set ε := (ρ - 1) / 3 with hε
   have hε0 : 0 < ε := by rw [hε]; linarith
   obtain ⟨c₀, P, hc, hP, hdiv⟩ := exists_norm_corrKernel_div_le hε0 0
-  obtain ⟨M, hM, hKM⟩ := exists_norm_corrKernel_ginibre_le
   obtain ⟨B, hB, hsum⟩ := exists_sum_inv_one_add_mul_dist_le hs₀
-  refine ⟨M / (c₀ ^ 2 * ε) * (P ^ 3 * B), by positivity, fun n hn hnε c ↦ ?_⟩
+  refine ⟨1 / (c₀ ^ 2 * ε) * (P ^ 3 * B), by positivity, fun n hn hnε c ↦ ?_⟩
   have ht0 : 0 < (n : ℝ) * ε := one_pos.trans_le hnε
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
   have hρ0 : 0 < (n : ℝ) * ρ := mul_pos hn0 (by linarith)
   set K := corrKernel ginibre (n * ε) with hK
   obtain ⟨l, hl, hδ, hle, -⟩ := isAdmissible_ginibre.exists_lagrange (hF n)
   have hl1 : ∀ a ∈ F n, ∀ z, ‖l a z‖ ≤ 1 := fun a ha z ↦
-    (hle a ha z).trans (gapWeight_ginibre_le_one (by positivity) z)
+    (hle a ha z).trans (gapWeight_le_one isAdmissible_ginibre (by positivity) z)
   have hD (m : ℕ) : closedBall (0 : ℂ) (1 + 0 / √m) = closedBall 0 1 := by rw [zero_div, add_zero]
   simp only [hD] at hdiv
   set L : ℂ → ℂ → ℂ := fun a z ↦ (K z a / K a a) ^ 3 * l a z with hL
@@ -510,11 +469,11 @@ private lemma exists_interpolation_large (hF : ∀ n, IsFekete ginibre n (F n)) 
     simp only [hL, Pi.smul_apply, Pi.mul_apply, smul_eq_mul, div_eq_mul_inv]
     ring
   have hL1 : ∀ a ∈ F n, Integrable (L a) areaMeasure ∧
-      ∫ z, ‖L a z‖ ∂areaMeasure ≤ M / (c₀ ^ 2 * ε) / n := by
+      ∫ z, ‖L a z‖ ∂areaMeasure ≤ 1 / (c₀ ^ 2 * ε) / n := by
     intro a ha
-    have hbound : ∀ z ∈ (univ : Set ℂ), ‖L a z‖ ≤ M * (n * ε) / ‖K a a‖ ^ 3 * ‖K z a‖ ^ 2 := by
+    have hbound : ∀ z ∈ (univ : Set ℂ), ‖L a z‖ ≤ (n * ε) / ‖K a a‖ ^ 3 * ‖K z a‖ ^ 2 := by
       intro z _
-      have h2 : ‖K z a‖ ≤ M * (n * ε) := hKM _ hnε z a
+      have h2 : ‖K z a‖ ≤ (n * ε) := norm_corrKernel_ginibre_le ht0 z a
       calc ‖L a z‖ = ‖K z a‖ ^ 3 / ‖K a a‖ ^ 3 * ‖l a z‖ := by
             simp only [hL, norm_mul, norm_pow, norm_div, div_pow]
         _ ≤ ‖K z a‖ ^ 3 / ‖K a a‖ ^ 3 * 1 := by
@@ -531,10 +490,10 @@ private lemma exists_interpolation_large (hF : ∀ n, IsFekete ginibre n (F n)) 
     refine ⟨integrableOn_univ.1 hi, hint.trans ?_⟩
     have h3 := hKa a ha
     have h4 : 0 < ‖K a a‖ := norm_pos_iff.2 (hKa0 a ha)
-    calc M * (n * ε) / ‖K a a‖ ^ 3 * ‖K a a‖ = M * (n * ε) / ‖K a a‖ ^ 2 := by
+    calc (n * ε) / ‖K a a‖ ^ 3 * ‖K a a‖ = (n * ε) / ‖K a a‖ ^ 2 := by
           field_simp
-      _ ≤ M * (n * ε) / (c₀ * (n * ε)) ^ 2 := by gcongr
-      _ = M / (c₀ ^ 2 * ε) / n := by
+      _ ≤ (n * ε) / (c₀ * (n * ε)) ^ 2 := by gcongr
+      _ = 1 / (c₀ ^ 2 * ε) / n := by
         have hε' : ε ≠ 0 := hε0.ne'
         field_simp
   have hLsum : ∀ z ∈ closedBall (0 : ℂ) 1, ∑ a ∈ F n, ‖L a z‖ ≤ P ^ 3 * B := by
@@ -597,24 +556,6 @@ theorem lemma2_7_interpolating (hF : ∀ n, IsFekete ginibre n (F n)) {ρ : ℝ}
       (le_add_of_nonneg_left (mul_nonneg hD hρ0.le))
 
 /-! ### Theorem 1.5 -/
-
-/-- Letting `ρ` tend to `1` in Lemmas 2.6 and 2.7. -/
-private lemma densities_eq_of_forall {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ} {α : ℝ}
-    (hlow : ∀ ρ, 0 < ρ → ρ < 1 → ENNReal.ofReal (ρ * α) ≤ lowerDensity ginibre Z ζ)
-    (hup : ∀ ρ, 1 < ρ → upperDensity ginibre Z ζ ≤ ENNReal.ofReal (ρ * α)) :
-    lowerDensity ginibre Z ζ = ENNReal.ofReal α ∧
-      upperDensity ginibre Z ζ = ENNReal.ofReal α := by
-  have ht : Tendsto (fun ρ : ℝ ↦ ENNReal.ofReal (ρ * α)) (𝓝 1) (𝓝 (ENNReal.ofReal α)) := by
-    have h := ENNReal.tendsto_ofReal ((tendsto_id (x := 𝓝 (1 : ℝ))).mul_const α)
-    rwa [one_mul] at h
-  have h1 : ENNReal.ofReal α ≤ lowerDensity ginibre Z ζ := by
-    refine le_of_tendsto (ht.mono_left (nhdsWithin_le_nhds (s := Iio 1))) ?_
-    filter_upwards [Ioo_mem_nhdsLT zero_lt_one] with ρ hρ using hlow ρ hρ.1 hρ.2
-  have h2 : upperDensity ginibre Z ζ ≤ ENNReal.ofReal α := by
-    refine ge_of_tendsto (ht.mono_left (nhdsWithin_le_nhds (s := Ioi 1))) ?_
-    exact eventually_mem_nhdsWithin.mono hup
-  have h3 := lowerDensity_le_upperDensity ginibre Z ζ
-  exact ⟨le_antisymm (h3.trans h2) h1, le_antisymm h2 (h1.trans h3)⟩
 
 /-- **Theorem 1.5 (1)**. -/
 theorem theorem1_5_top (hF : ∀ n, IsFekete ginibre n (F n)) {ζ : ℕ → ℂ} (hζ : ∀ n, ‖ζ n‖ ≤ 1)

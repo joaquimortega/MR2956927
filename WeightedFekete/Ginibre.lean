@@ -8,8 +8,6 @@ module
 public import WeightedFekete.Local
 import AnalysisToolkit.Complex.Wirtinger.Laplacian
 import TauCeti.MeasureTheory.Integral.PolarCoord
-import Mathlib.Analysis.SpecialFunctions.Stirling
-import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
 
 /-!
 # The Ginibre potential: droplet, correlation kernel and off-diagonal damping
@@ -35,38 +33,46 @@ open scoped ComplexConjugate Topology Nat
 
 namespace WeightedFekete
 
+/-- The finite part of the Ginibre potential is `|z|²`. -/
 private lemma finitePart_ginibre : finitePart ginibre = fun z ↦ ‖z‖ ^ 2 := (rfl)
 
+/-- The Ginibre potential as an element of `WithTop ℝ`. -/
 private lemma ginibre_apply (z : ℂ) : ginibre z = ((‖z‖ ^ 2 : ℝ) : WithTop ℝ) := (rfl)
 
 /-! ### The droplet -/
 
+/-- A subharmonic minorant of the Ginibre potential is at most `|z|²`. -/
 private lemma le_norm_sq_of_mem {u : ℂ → ℝ} (hu : u ∈ subharmonicMinorants ginibre) (z : ℂ) :
     u z ≤ ‖z‖ ^ 2 :=
   WithTop.coe_le_coe.1 (hu.2.2 z)
 
+/-- The zero function is a subharmonic minorant of the Ginibre potential. -/
 private lemma zero_mem_subharmonicMinorants_ginibre :
     (fun _ ↦ 0) ∈ subharmonicMinorants ginibre :=
   ⟨isSubharmonic_const 0, ⟨0, fun _ ↦ by simpa using Real.posLog_nonneg⟩,
     fun z ↦ WithTop.coe_le_coe.2 (sq_nonneg ‖z‖)⟩
 
+/-- A point is in the droplet if and only if `Q̂(z) = |z|²`. -/
 private lemma mem_droplet_ginibre_iff (z : ℂ) :
     z ∈ droplet ginibre ↔ equilibriumPotential ginibre z = ‖z‖ ^ 2 := by
   change ginibre z = _ ↔ _
   rw [ginibre_apply, WithTop.coe_eq_coe, eq_comm]
 
+/-- `Q̂ ≤ |z|²`. -/
 private lemma equilibriumPotential_ginibre_le (z : ℂ) :
     equilibriumPotential ginibre z ≤ ‖z‖ ^ 2 := by
   refine csSup_le (Set.Nonempty.image _ ⟨_, zero_mem_subharmonicMinorants_ginibre⟩) ?_
   rintro _ ⟨u, hu, rfl⟩
   exact le_norm_sq_of_mem hu z
 
+/-- Every subharmonic minorant is at most `Q̂`. -/
 private lemma le_equilibriumPotential_ginibre {u : ℂ → ℝ}
     (hu : u ∈ subharmonicMinorants ginibre) (z : ℂ) : u z ≤ equilibriumPotential ginibre z := by
   refine le_csSup ⟨‖z‖ ^ 2, ?_⟩ ⟨u, hu, rfl⟩
   rintro _ ⟨v, hv, rfl⟩
   exact le_norm_sq_of_mem hv z
 
+/-- For `0 < |z₀| ≤ 1` some subharmonic minorant equals `|z|²` at `z₀`. -/
 private lemma exists_minorant_touching {z₀ : ℂ} (h1 : ‖z₀‖ ≤ 1) (h0 : z₀ ≠ 0) :
     ∃ u ∈ subharmonicMinorants ginibre, u z₀ = ‖z₀‖ ^ 2 := by
   have ha : 0 < ‖z₀‖ ^ 2 := by positivity
@@ -159,6 +165,7 @@ theorem isAdmissible_ginibre : IsAdmissible ginibre := by
 
 /-! ### Moments and weighted polynomials -/
 
+/-- `∫₀^∞ e^{-tx} x^k dx = k! / t^{k+1}`. -/
 private lemma integral_Ioi_exp_mul_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
     ∫ x in Ioi (0 : ℝ), Real.exp (-(t * x)) * x ^ k = k ! / t ^ (k + 1) := by
   have h := Real.integral_rpow_mul_exp_neg_mul_Ioi (a := k + 1) (by positivity) ht
@@ -168,6 +175,7 @@ private lemma integral_Ioi_exp_mul_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
   rw [h]
   ring
 
+/-- `∫₀¹ e^{-tx} x^k dx` as an incomplete Gamma integral on `(0, t)`. -/
 private lemma integral_Ioo_exp_mul_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
     ∫ x in Ioo (0 : ℝ) 1, Real.exp (-(t * x)) * x ^ k =
       (∫ x in (0 : ℝ)..t, Real.exp (-x) * x ^ k) / t ^ (k + 1) := by
@@ -179,6 +187,7 @@ private lemma integral_Ioo_exp_mul_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
   rw [eq_div_iff (pow_ne_zero _ ht.ne'), pow_succ, ← mul_assoc, mul_comm _ (t ^ k), h]
   field_simp
 
+/-- The Gaussian moments: the monomials are orthogonal on the plane. -/
 private lemma integral_moment {t : ℝ} (ht : 0 < t) (a b : ℕ) :
     ∫ z : ℂ, (Real.exp (-(t * ‖z‖ ^ 2)) : ℂ) * z ^ a * conj z ^ b =
       if a = b then ((Real.pi * (a ! / t ^ (a + 1)) : ℝ) : ℂ) else 0 := by
@@ -190,6 +199,7 @@ private lemma integral_moment {t : ℝ} (ht : 0 < t) (a b : ℕ) :
     rfl
   · rfl
 
+/-- The Gaussian moments on the unit disc: the monomials are orthogonal there too. -/
 private lemma setIntegral_moment {t : ℝ} (ht : 0 < t) (a b : ℕ) :
     ∫ z in closedBall (0 : ℂ) 1, (Real.exp (-(t * ‖z‖ ^ 2)) : ℂ) * z ^ a * conj z ^ b =
       if a = b then
@@ -207,6 +217,7 @@ private lemma setIntegral_moment {t : ℝ} (ht : 0 < t) (a b : ℕ) :
     rfl
   · rfl
 
+/-- `e^{-t|z|²} |z|^{2k}` is integrable. -/
 private lemma integrable_exp_mul_norm_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
     Integrable fun z : ℂ ↦ Real.exp (-(t * ‖z‖ ^ 2)) * ‖z‖ ^ (2 * k) := by
   have h : Integrable fun z : ℂ ↦ (Real.exp (-(t * ‖z‖ ^ 2)) : ℂ) * z ^ k * conj z ^ k := by
@@ -218,6 +229,7 @@ private lemma integrable_exp_mul_norm_pow {t : ℝ} (ht : 0 < t) (k : ℕ) :
   rw [norm_mul, norm_mul, norm_pow, norm_pow, RCLike.norm_conj, Complex.norm_real,
     Real.norm_of_nonneg (Real.exp_pos _).le, two_mul, pow_add, mul_assoc]
 
+/-- The integrands of the Gaussian moments are integrable. -/
 private lemma integrable_moment {t : ℝ} (ht : 0 < t) (a b : ℕ) :
     Integrable fun z : ℂ ↦ (Real.exp (-(t * ‖z‖ ^ 2)) : ℂ) * z ^ a * conj z ^ b := by
   refine ((integrable_exp_mul_norm_pow ht a).add (integrable_exp_mul_norm_pow ht b)).mono'
@@ -235,9 +247,11 @@ private noncomputable def weighting (t : ℝ) : Polynomial ℂ →ₗ[ℂ] ℂ �
   map_add' p q := by ext z; simp [add_mul]
   map_smul' c p := by ext z; simp [mul_assoc]
 
+/-- The space `H̃ₜ` of the Ginibre potential is the image of `weighting`. -/
 private lemma weightedPoly_ginibre (t : ℝ) :
     weightedPoly ginibre t = (Polynomial.degreeLT ℂ ⌈t⌉₊).map (weighting t) := (rfl)
 
+/-- `weighting t p` at a point, with the weight written as an exponential. -/
 private lemma weighting_apply (t : ℝ) (p : Polynomial ℂ) (z : ℂ) :
     weighting t p z = p.eval z * (Real.exp (-(t / 2 * ‖z‖ ^ 2)) : ℂ) := by
   have h : expWeight ginibre (t / 2) z = Real.exp (-(t / 2 * ‖z‖ ^ 2)) :=
@@ -245,6 +259,7 @@ private lemma weighting_apply (t : ℝ) (p : Polynomial ℂ) (z : ℂ) :
   rw [← h]
   rfl
 
+/-- The expansion of `|p(z)|² e^{-t|z|²}` in monomials. -/
 private lemma norm_sq_weighting (t : ℝ) {p : Polynomial ℂ} {N : ℕ} (hp : p.natDegree < N) (z : ℂ) :
     ((‖weighting t p z‖ ^ 2 : ℝ) : ℂ) = ∑ j ∈ Finset.range N, ∑ k ∈ Finset.range N,
       p.coeff j * conj (p.coeff k) *
@@ -287,12 +302,14 @@ private lemma setIntegral_norm_sq_weighting {t : ℝ} (ht : 0 < t) {D : Set ℂ}
   rw [areaMeasure, Measure.restrict_smul, integral_smul_measure, Complex.ofReal_inj.1 h,
     ENNReal.toReal_ofReal (by positivity), smul_eq_mul, inv_mul_cancel_left₀ Real.pi_ne_zero]
 
+/-- A polynomial of `degreeLT N`, `N > 0`, has `natDegree < N`. -/
 private lemma natDegree_lt_of_mem_degreeLT {N : ℕ} (hN : 0 < N) {p : Polynomial ℂ}
     (hp : p ∈ Polynomial.degreeLT ℂ N) : p.natDegree < N := by
   rcases eq_or_ne p 0 with rfl | h0
   · simpa using hN
   · exact (Polynomial.natDegree_lt_iff_degree_lt h0).2 (Polynomial.mem_degreeLT.1 hp)
 
+/-- The map `weighting t` is injective. -/
 private lemma weighting_injective (t : ℝ) : Function.Injective (weighting t) := by
   refine (injective_iff_map_eq_zero _).2 fun p hp ↦ Polynomial.funext fun z ↦ ?_
   have h := congrFun hp z
@@ -300,6 +317,7 @@ private lemma weighting_injective (t : ℝ) : Function.Injective (weighting t) :
   rw [Polynomial.eval_zero]
   exact h.resolve_right (Complex.ofReal_ne_zero.2 (Real.exp_pos _).ne')
 
+/-- The weighted monomials form a basis of `H̃ₜ`. -/
 private lemma exists_monomial_basis (t : ℝ) :
     ∃ b : Basis (Fin ⌈t⌉₊) ℂ (weightedPoly ginibre t),
       ∀ k, (b k : ℂ → ℂ) = weighting t (Polynomial.X ^ (k : ℕ)) := by
@@ -319,6 +337,7 @@ private lemma exists_monomial_basis (t : ℝ) :
   rw [Basis.map_apply, LinearEquiv.coe_ofEq_apply, Basis.span_apply]
   rfl
 
+/-- The inner products of multiples of weighted monomials. -/
 private lemma ip_weighting {t : ℝ} (ht : 0 < t) (c d : ℝ) (j k : ℕ) :
     ip areaMeasure ((c : ℂ) • weighting t (Polynomial.X ^ j))
       ((d : ℂ) • weighting t (Polynomial.X ^ k)) =
@@ -391,26 +410,39 @@ theorem corrKernel_ginibre {t : ℝ} (ht : 0 < t) (z w : ℂ) : corrKernel ginib
 
 /-! ### The Poisson weights -/
 
-/-- The derivative of `e^{-x} ∑_{j ≤ n} x^j/j!`. -/
+/-- The derivative of `e^{-z} ∑_{k ≤ m} z^k / k!` is `-e^{-z} z^m / m!`. -/
+theorem hasDerivAt_exp_neg_mul_sum_range (m : ℕ) (x : ℂ) :
+    HasDerivAt (fun x : ℂ ↦ Complex.exp (-x) * ∑ k ∈ Finset.range (m + 1), x ^ k / (k ! : ℂ))
+      (-(Complex.exp (-x) * (x ^ m / (m ! : ℂ)))) x := by
+  have he : HasDerivAt (fun x : ℂ ↦ Complex.exp (-x)) (-Complex.exp (-x)) x := by
+    simpa using (hasDerivAt_neg x).cexp
+  induction m with
+  | zero => simpa using he
+  | succ m ih =>
+    have h1 : HasDerivAt (fun x : ℂ ↦ x ^ (m + 1) / ((m + 1)! : ℂ)) (x ^ m / (m ! : ℂ)) x := by
+      refine ((hasDerivAt_pow (m + 1) x).div_const _).congr_deriv ?_
+      rw [Nat.factorial_succ, Nat.cast_mul, Nat.add_sub_cancel,
+        mul_div_mul_left _ _ (by positivity)]
+    have h2 := ih.add (he.mul h1)
+    refine (h2.congr_of_eventuallyEq (.of_forall fun y ↦ ?_)).congr_deriv (by ring)
+    simp only [Pi.add_apply, Pi.mul_apply, Finset.sum_range_succ _ (m + 1), mul_add]
+
+/-- The real form of `hasDerivAt_exp_neg_mul_sum_range`. -/
 private lemma hasDerivAt_expTail (n : ℕ) (x : ℝ) :
     HasDerivAt (fun x : ℝ ↦ Real.exp (-x) * ∑ j ∈ Finset.range (n + 1), x ^ j / j !)
       (-(Real.exp (-x) * (x ^ n / n !))) x := by
-  have hsum : ∀ n : ℕ, HasDerivAt (fun x : ℝ ↦ ∑ j ∈ Finset.range (n + 1), x ^ j / j !)
-      (∑ j ∈ Finset.range n, x ^ j / j !) x := by
-    intro n
-    induction n with
-    | zero => simpa using hasDerivAt_const x (1 : ℝ)
-    | succ n ih =>
-      simp only [Finset.sum_range_succ _ (n + 1)]
-      rw [Finset.sum_range_succ]
-      refine ih.add (((hasDerivAt_pow (n + 1) x).div_const _).congr_deriv ?_)
-      rw [Nat.factorial_succ, Nat.add_sub_cancel]
-      push_cast
-      field_simp
-  refine ((hasDerivAt_neg x).exp.mul (hsum n)).congr_deriv ?_
-  rw [Finset.sum_range_succ]
-  ring
+  have h := (hasDerivAt_exp_neg_mul_sum_range n (x : ℂ)).real_of_complex
+  have e (y : ℝ) : Complex.exp (-(y : ℂ)) * ∑ k ∈ Finset.range (n + 1), (y : ℂ) ^ k / (k ! : ℂ) =
+      ((Real.exp (-y) * ∑ k ∈ Finset.range (n + 1), y ^ k / k ! : ℝ) : ℂ) := by
+    push_cast
+    rfl
+  have e' : -(Complex.exp (-(x : ℂ)) * ((x : ℂ) ^ n / (n ! : ℂ))) =
+      ((-(Real.exp (-x) * (x ^ n / n !)) : ℝ) : ℂ) := by
+    push_cast
+    rfl
+  simpa only [e, e', Complex.ofReal_re] using h
 
+/-- `e^{-x} ∑_{j ≤ n} x^j/j!` is antitone on `[0, ∞)`. -/
 private lemma antitoneOn_expTail (n : ℕ) :
     Antitone fun x : Ici (0 : ℝ) ↦
       Real.exp (-x) * ∑ j ∈ Finset.range (n + 1), (x : ℝ) ^ j / j ! := by
@@ -424,6 +456,7 @@ private lemma antitoneOn_expTail (n : ℕ) :
     linarith
   exact fun a b hab ↦ h a.property b.property hab
 
+/-- The incomplete Gamma integral as `n!` times the tail of the exponential series. -/
 private lemma integral_exp_mul_pow_eq (n : ℕ) (t : ℝ) :
     ∫ x in (0 : ℝ)..t, Real.exp (-x) * x ^ n =
       n ! * (1 - Real.exp (-t) * ∑ j ∈ Finset.range (n + 1), t ^ j / j !) := by
@@ -473,6 +506,7 @@ private lemma exp_div_le_poisson {x : ℝ} (hx : 0 < x) {k : ℕ} (hk : k ≠ 0)
   rw [div_mul_eq_mul_div, div_le_div_iff₀ (by positivity) (by positivity), mul_assoc]
   exact mul_le_mul_of_nonneg_left hfac (by positivity)
 
+/-- A lower bound of a sum of Poisson weights from a lower bound on a block of `m + 1` indices. -/
 private lemma le_sum_poisson {x c : ℝ} (hc : 0 ≤ c) {a m : ℕ} {s : Finset ℕ}
     (hs : Finset.Ico a (a + (m + 1)) ⊆ s) (hx : 0 ≤ x) {y : ℝ} (hy : y ≤ m + 1)
     (h : ∀ k ∈ Finset.Ico a (a + (m + 1)), c ≤ Real.exp (-x) * (x ^ k / k !)) :
@@ -510,7 +544,7 @@ private lemma le_expTail_gap {t : ℝ} (ht : 1 ≤ t) :
       have hk2 : (k : ℝ) ≤ N + m := by exact_mod_cast (by omega : k ≤ N + m)
       have hk0 : k ≠ 0 := by
         rintro rfl
-        simp at hk1
+        rw [Nat.cast_zero] at hk1
         linarith
       refine le_trans ?_ (exp_div_le_poisson ht0 hk0)
       have h3 : √k ≤ √3 * √t := by
@@ -523,11 +557,12 @@ private lemma le_expTail_gap {t : ℝ} (ht : 1 ≤ t) :
         rw [← Real.exp_sub]
         norm_num
       rw [h5, div_div]
-      have : (0 : ℝ) < √k := Real.sqrt_pos.2 (Nat.cast_pos.2 (Nat.pos_of_ne_zero hk0))
       gcongr
   refine le_of_eq_of_le ?_ h
   field_simp
 
+/-- Uniformly for `t ≥ t₀` and `k < ⌈t⌉`, the part of the law of parameter `t` above `k` is bounded
+below. -/
 private lemma exists_le_expTail_gap {t₀ : ℝ} (ht₀ : 0 < t₀) : ∃ c > (0 : ℝ), ∀ t ≥ t₀,
     ∀ k < ⌈t⌉₊, c ≤ 1 - Real.exp (-t) * ∑ j ∈ Finset.range (k + 1), t ^ j / j ! := by
   refine ⟨min (Real.exp (-5) / √3) (Real.exp (-1) * t₀), lt_min (by positivity) (by positivity),
@@ -553,6 +588,7 @@ private lemma exists_le_expTail_gap {t₀ : ℝ} (ht₀ : 0 < t₀) : ∃ c > (0
     rw [hN, Finset.sum_range_one, pow_zero, Nat.factorial_zero, Nat.cast_one, div_one]
     linarith
 
+/-- The partial sum of the Poisson law at `t + a √t` is bounded below for `t ≥ 9`. -/
 private lemma exists_le_expTail (a : ℝ) (ha : 0 ≤ a) : ∃ c > (0 : ℝ), ∀ t : ℝ, 9 ≤ t →
     c ≤ Real.exp (-(t + a * √t)) * ∑ k ∈ Finset.range ⌈t⌉₊, (t + a * √t) ^ k / k ! := by
   refine ⟨Real.exp (-(a + 2) ^ 2) / Real.exp 1, by positivity, fun t ht ↦ ?_⟩
@@ -569,7 +605,6 @@ private lemma exists_le_expTail (a : ℝ) (ha : 0 ≤ a) : ∃ c > (0 : ℝ), �
   have hmt : (m : ℝ) ≤ √t := Nat.floor_le (Real.sqrt_nonneg t)
   have hmt' : √t < m + 1 := Nat.lt_floor_add_one _
   have hm3 : 3 ≤ m := Nat.le_floor (by exact_mod_cast hs3)
-  have : (3 : ℝ) ≤ m := by exact_mod_cast hm3
   have h2m : 2 * m < N := by
     have : (2 * m : ℝ) < N := by nlinarith
     exact_mod_cast this
@@ -593,11 +628,11 @@ private lemma exists_le_expTail (a : ℝ) (ha : 0 ≤ a) : ∃ c > (0 : ℝ), �
         refine (pow_le_pow_left₀ h6 h5 2).trans ?_
         rw [mul_pow, hsq]
         exact mul_le_mul_of_nonneg_left htx (sq_nonneg _)
-      have : (0 : ℝ) < √k := Real.sqrt_pos.2 (Nat.cast_pos.2 (Nat.pos_of_ne_zero hk0))
       gcongr
   refine le_of_eq_of_le ?_ h
   field_simp
 
+/-- The modulus of the Ginibre kernel. -/
 private lemma norm_corrKernel_ginibre {t : ℝ} (ht : 0 < t) (z w : ℂ) :
     ‖corrKernel ginibre t z w‖ =
       t * ‖∑ k ∈ Finset.range ⌈t⌉₊, (t * (z * conj w)) ^ k / (k.factorial : ℂ)‖ *
@@ -662,8 +697,7 @@ theorem exists_le_norm_corrKernel_ginibre_self (s : ℝ) : ∃ c > (0 : ℝ), �
       refine le_trans ?_ (Finset.single_le_sum (fun k _ ↦ ?_)
         (Finset.mem_range.2 (Nat.ceil_pos.2 ht0)))
       · simp
-      · have := hx0.trans hxX
-        positivity
+      · positivity
     refine le_trans ?_ (le_mul_of_one_le_right (Real.exp_pos _).le h1)
     rw [Real.exp_le_exp, neg_le_neg_iff]
     exact add_le_add h9 (mul_le_mul_of_nonneg_left h3 ha)
@@ -746,6 +780,7 @@ theorem lemma8_8 {a : ℝ} (ha : 0 ≤ a) {z w : ℂ} (hz : ‖z‖ ≤ 1 + a) (
 
 /-! ### Summation by parts -/
 
+/-- Summation by parts: `|(1 - x) ∑ a_k x^k| ≤ 2 a₀` for antitone `a ≥ 0` and `|x| ≤ 1`. -/
 private lemma norm_one_sub_mul_sum_le {a : ℕ → ℝ} (ha : Antitone a) (h0 : ∀ k, 0 ≤ a k)
     {x : ℂ} (hx : ‖x‖ ≤ 1) (n : ℕ) :
     ‖(1 - x) * ∑ k ∈ Finset.range n, (a k : ℂ) * x ^ k‖ ≤ 2 * a 0 := by
@@ -873,6 +908,7 @@ private lemma pow_mul_exp_le {t r : ℝ} (ht : 0 < t) {N : ℕ} (hN : t ≤ N) (
   refine le_trans ?_ (Stirling.le_factorial_stirling N)
   exact mul_le_mul hst hmax (by positivity) (Real.sqrt_nonneg _)
 
+/-- The partial sum of `e^{t x}` is at most `e^{t|x|}`. -/
 private lemma norm_sum_exp_le {t : ℝ} (ht : 0 ≤ t) (N : ℕ) (x : ℂ) :
     ‖∑ k ∈ Finset.range N, (t * x) ^ k / (k ! : ℂ)‖ ≤ Real.exp (t * ‖x‖) := by
   refine (norm_sum_le_of_le _ fun k _ ↦ le_of_eq ?_).trans
@@ -880,11 +916,13 @@ private lemma norm_sum_exp_le {t : ℝ} (ht : 0 ≤ t) (N : ℕ) (x : ℂ) :
   rw [norm_div, norm_pow, norm_mul, Complex.norm_real, Real.norm_of_nonneg ht,
     RCLike.norm_natCast]
 
+/-- `|z w̄| ≤ (|z|² + |w|²) / 2`. -/
 private lemma norm_mul_conj_le (z w : ℂ) : ‖z * conj w‖ ≤ (‖z‖ ^ 2 + ‖w‖ ^ 2) / 2 := by
   rw [norm_mul, RCLike.norm_conj]
   nlinarith [sq_nonneg (‖z‖ - ‖w‖)]
 
-private lemma norm_corrKernel_ginibre_le {t : ℝ} (ht : 0 < t) (z w : ℂ) :
+/-- The bound `|𝐊ₜ| ≤ t` for the Ginibre potential, on the whole plane. -/
+theorem norm_corrKernel_ginibre_le {t : ℝ} (ht : 0 < t) (z w : ℂ) :
     ‖corrKernel ginibre t z w‖ ≤ t := by
   rw [norm_corrKernel_ginibre ht, mul_assoc]
   refine mul_le_of_le_one_right ht.le ?_
@@ -1004,7 +1042,6 @@ theorem proposition8_7 (s : ℝ) : ∃ C : ℝ, ∀ t : ℝ, 1 ≤ t →
   have h88 := lemma8_8 (by positivity : 0 ≤ |s| / √t) (hball z hz) (hball w hw)
   have hsmall : 2 * (|s| / √t) ≤ ‖z - w‖ / 2 := by
     rw [← mul_div_assoc, div_le_iff₀ hs0]
-    have : ‖z - w‖ / 2 * √t = X / 2 := by rw [hX]; ring
     linarith [abs_nonneg s]
   have hden : ‖z - w‖ / 2 ≤ ‖z * conj w - 1‖ := by linarith
   have h1 : C * √t / ‖z * conj w - 1‖ ≤ |C| * 2 * t / X := by

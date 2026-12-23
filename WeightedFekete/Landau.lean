@@ -30,6 +30,8 @@ file `FeketeManifolds/Abstract/Landau.lean` (`card_le_eigenvalueCount`).
   `≥ γ`; their number is bounded by the dimension `≤ nρ + 1`, and Lemma 4.2 is used with `K = 2`.
   No bound of `N⁺` is needed.
 * In Lemma 4.2 the Cauchy–Schwarz inequalities are replaced by `2ab ≤ a² + b²`.
+* `lemma4_3_strong`, which is not in the paper, is the form of Lemma 4.3 for discs with
+  `√n dist(z, ℂ ∖ S)` large; it uses the `L²` damping of the kernel instead of Lemma 4.2.
 -/
 
 @[expose] public section
@@ -47,6 +49,12 @@ private theorem areaMeasure_ball (z : ℂ) {r : ℝ} (hr : 0 ≤ r) :
   rw [areaMeasure, smul_apply, Complex.volume_ball, smul_eq_mul, hp,
     ← ENNReal.ofReal_pow hr, mul_left_comm, ← ENNReal.ofReal_mul (by positivity),
     inv_mul_cancel₀ Real.pi_ne_zero, ENNReal.ofReal_one, mul_one]
+
+/-- The weight `gapWeight` is nonnegative. -/
+theorem gapWeight_nonneg (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
+  rw [gapWeight]
+  split_ifs
+  exacts [le_rfl, (Real.exp_pos _).le]
 
 /-- The inequality of Cauchy–Schwarz for nonnegative functions. -/
 private theorem sq_integral_mul_le {μ : Measure ℂ} {u v : ℂ → ℝ} (hu : MemLp u 2 μ)
@@ -139,7 +147,7 @@ theorem IsUniformlySeparated.exists_ncard_shell_le {Z : ℕ → Finset ℂ}
         ((Z n : Set ℂ) ∩ ball z (R / √n)).ncard + C * R := by
   classical
   obtain ⟨σ, hσ, hsep⟩ := hZ
-  set a : ℝ := max s 0 + σ / 2 with ha
+  set a : ℝ := max s 0 + σ / 2
   set e : ℝ := σ / 2 with he
   have ha0 : 0 < a := by positivity
   have he0 : 0 < e := by positivity
@@ -222,11 +230,16 @@ namespace IsAdmissible
 
 variable {Q : ℂ → WithTop ℝ} {ρ : ℝ} {Z : ℕ → Finset ℂ}
 
-/-- The sets `{z ∈ S : a ≤ f(dist(z, ℂ ∖ S))}` are measurable. -/
-private theorem measurableSet_droplet_infDist (hQ : IsAdmissible Q) (a κ : ℝ) :
+/-- The sets `{z ∈ S : a ≤ κ dist(z, ℂ ∖ S)}` are measurable. -/
+theorem measurableSet_droplet_infDist (hQ : IsAdmissible Q) (a κ : ℝ) :
     MeasurableSet {z ∈ droplet Q | a ≤ κ * infDist z (droplet Q)ᶜ} :=
   (hQ.isCompact_droplet.isClosed.inter
     (isClosed_le continuous_const (continuous_const.mul (continuous_infDist_pt _)))).measurableSet
+
+/-- The inner sets `Sₙ` of the droplet are measurable. -/
+theorem measurableSet_innerDroplet (hQ : IsAdmissible Q) (n : ℕ) :
+    MeasurableSet (innerDroplet Q n) := by
+  simpa only [innerDroplet, one_mul] using hQ.measurableSet_droplet_infDist (2 * logScale n) 1
 
 /-- The choice of `γ` in Lemma 4.3. -/
 private theorem exists_threshold {A : ℝ} (hA : 0 ≤ A) :
@@ -316,7 +329,6 @@ private theorem exists_witness (hQ : IsAdmissible Q) (hρ : 0 < ρ)
   classical
   obtain ⟨s, hs0, B, hB, hfar⟩ := exists_sum_far_le hQ hρ hZS hs
   refine ⟨s, hs0, B, hB, fun n hn z R γ hlt ↦ ?_⟩
-  have : (0 : ℝ) < n := by exact_mod_cast hn
   set H := weightedPoly Q (n * ρ)
   set Ω := ball z (R / √n) with hΩ
   have hH : IsL2Space areaMeasure H := hQ.isL2Space_weightedPoly (by positivity)
@@ -379,7 +391,6 @@ theorem lemma4_1 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (hZ : IsMFamily Q ρ Z) {C
   filter_upwards [hC, hmass, eventually_ge_atTop 1] with n hCn hm hn z _ R _
   by_contra! hlt
   obtain ⟨b, -, -, c, f, hfH, -, -, hpos, hnorm, hsum⟩ := hw n hn z R γ hlt
-  have : (0 : ℝ) < n := by exact_mod_cast hn
   have hH : IsL2Space areaMeasure (weightedPoly Q (n * ρ)) :=
     hQ.isL2Space_weightedPoly (by positivity)
   have hint : Integrable (fun w ↦ ‖f w‖ ^ 2) areaMeasure :=
@@ -465,10 +476,6 @@ private theorem mul_setIntegral_le {t l M Cg : ℝ}
   have hbm : MemLp (b i : ℂ → ℂ) 2 areaMeasure := hH.memLp _ (b i).property
   have hbi : Integrable (fun y ↦ ‖(b i : ℂ → ℂ) y‖ ^ 2) areaMeasure :=
     hbm.integrable_norm_pow two_ne_zero
-  have hg0 (w : ℂ) : 0 ≤ gapWeight Q t w := by
-    unfold gapWeight
-    split_ifs
-    exacts [le_rfl, (Real.exp_pos _).le]
   have hg2 (w : ℂ) : gapWeight Q (t / 2) w ^ 2 = gapWeight Q t w := by
     unfold gapWeight
     split_ifs
@@ -493,7 +500,8 @@ private theorem mul_setIntegral_le {t l M Cg : ℝ}
           refine mul_le_mul_of_nonneg_left ?_ hM
           nlinarith [sq_nonneg (‖(b i : ℂ → ℂ) w‖ - gapWeight Q (t / 2) w)]
   · refine (setIntegral_le_integral hsum (.of_forall fun w ↦ ?_)).trans ?_
-    · exact mul_nonneg hM (div_nonneg (add_nonneg (sq_nonneg _) (hg0 w)) two_pos.le)
+    · exact mul_nonneg hM
+        (div_nonneg (add_nonneg (sq_nonneg _) (gapWeight_nonneg Q t w)) two_pos.le)
     · rw [integral_const_mul, integral_div, integral_add hbi hg.1, integral_norm_sq_onb hb i]
       gcongr
       exact hg.2.trans hCg
@@ -535,10 +543,7 @@ theorem lemma4_2 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (K : ℕ) : ∃ C : ℝ, �
   have hpt : ∀ w ∈ (innerDroplet Q n)ᶜ,
       l * ‖(b i : ℂ → ℂ) w‖ ≤ M * gapWeight Q (n * ρ / 2) w := by
     intro w hw
-    have hg0 : 0 ≤ gapWeight Q (n * ρ / 2) w := by
-      unfold gapWeight
-      split_ifs
-      exacts [le_rfl, (Real.exp_pos _).le]
+    have hg0 := gapWeight_nonneg Q (n * ρ / 2) w
     have hker : ∀ y ∈ Ω, ‖kernel areaMeasure H w y‖ ≤ M * gapWeight Q (n * ρ / 2) w := by
       intro y hy
       obtain ⟨hyS, hdy, hyw⟩ := far_from_complement_innerDroplet (by positivity) hRδ hz
@@ -559,8 +564,6 @@ theorem lemma4_2 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (K : ℕ) : ∃ C : ℝ, �
     have harea : areaMeasure Ω ≤ 1 := by
       rw [hΩa, ENNReal.ofReal_le_one, div_pow, Real.sq_sqrt hn0.le]
       exact (div_le_one hn0).2 hnR
-    have : IsFiniteMeasure (areaMeasure.restrict Ω) :=
-      isFiniteMeasure_restrict.2 (ne_top_of_le_ne_top ENNReal.one_ne_top harea)
     obtain ⟨hb1', hL1⟩ := setIntegral_norm_onb_le_one hH hb i harea
     calc l * ‖(b i : ℂ → ℂ) w‖ = ‖∫ y in Ω, (b i : ℂ → ℂ) y * kernel areaMeasure H w y
           ∂areaMeasure‖ := by
@@ -576,8 +579,7 @@ theorem lemma4_2 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (K : ℕ) : ∃ C : ℝ, �
   have hfin : l * ∫ w in (innerDroplet Q n)ᶜ, ‖(b i : ℂ → ℂ) w‖ ^ 2 ∂areaMeasure ≤
       M * ((1 + max Cg 0) / 2) :=
     mul_setIntegral_le (M := M) hH hb i (hCg _ ht) hl0 (by positivity) (le_max_left _ _)
-      (show MeasurableSet (innerDroplet Q n) by
-        simpa [innerDroplet] using hQ.measurableSet_droplet_infDist (2 * logScale n) 1) hpt
+      (hQ.measurableSet_innerDroplet n) hpt
   refine hfin.trans ?_
   have hexp : Real.exp (-(a * Real.log n ^ 2)) ≤ ((n : ℝ) ^ (K + 1))⁻¹ := by
     rw [← Real.exp_log (pow_pos hn0 (K + 1)), ← Real.exp_neg, Real.log_pow]
@@ -640,14 +642,12 @@ theorem lemma4_3 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (hZ : IsInnerMFamily Q ρ 
     hnat.eventually_ge_atTop (4 * (ρ + 1) * max C₂ 0 / γ)] with n hCn h2 hn hbig z hz hzd
   by_contra! hlt
   obtain ⟨b, hb, hd, c, f, hfH, hfc, hcγ, hpos, hnorm, hsum⟩ := hw n hn z R γ hlt
-  have : (0 : ℝ) < n := by exact_mod_cast hn
   have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
   have hH : IsL2Space areaMeasure (weightedPoly Q (n * ρ)) :=
     hQ.isL2Space_weightedPoly (by positivity)
   have hint : Integrable (fun w ↦ ‖f w‖ ^ 2) areaMeasure :=
     (hH.memLp f hfH).integrable_norm_pow two_ne_zero
-  have hSn : MeasurableSet (innerDroplet Q n) := by
-    simpa [innerDroplet] using hQ.measurableSet_droplet_infDist (2 * logScale n) 1
+  have hSn := hQ.measurableSet_innerDroplet n
   have hin : ∫ w in innerDroplet Q n, ‖f w‖ ^ 2 ∂areaMeasure ≤
       A * (1 - γ) * ∑ i, ‖c i‖ ^ 2 := by
     calc _ ≤ max C 0 * (1 / (n * ρ)) * ∑ w ∈ Z n, ‖f w‖ ^ 2 :=
@@ -705,9 +705,6 @@ private theorem integrable_norm_kernel_sq_prod {H : Submodule ℂ (ℂ → ℂ)}
     (hb : IsONB areaMeasure H b) (E Ω : Set ℂ) :
     Integrable (Function.uncurry fun w ζ ↦ ‖kernel areaMeasure H w ζ‖ ^ 2)
       ((areaMeasure.restrict E).prod (areaMeasure.restrict Ω)) := by
-  have : SFinite areaMeasure := by
-    unfold areaMeasure
-    infer_instance
   have hm (i) : MemLp (b i : ℂ → ℂ) 2 areaMeasure := hH.memLp _ (b i).property
   have hsq (i) (E : Set ℂ) : Integrable (fun w ↦ ‖(b i : ℂ → ℂ) w‖ ^ 2)
       (areaMeasure.restrict E) := ((hm i).integrable_norm_pow two_ne_zero).restrict
@@ -1082,8 +1079,6 @@ theorem lemma4_4 (hQ : IsAdmissible Q) (hρ : 0 < ρ) (hZS : ∀ n, (Z n : Set �
         linarith [dist_triangle y x z])
     have h5 : ∫ x, ‖T v x‖ ^ 2 ∂areaMeasure ≤
         D * ∫ x in ball z (R / √n), ‖T v x‖ ^ 2 ∂areaMeasure := by
-      have : 0 ≤ ∫ x in ball z (R / √n), ‖T v x‖ ^ 2 ∂areaMeasure :=
-        integral_nonneg fun _ ↦ sq_nonneg _
       calc _ ≤ max C 0 * (1 / (n * ρ)) * ∑ x ∈ near, ‖T v x‖ ^ 2 := by
             rw [hnorm, ← hvals]
             exact hgn _
