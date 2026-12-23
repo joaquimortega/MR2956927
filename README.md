@@ -28,7 +28,8 @@ Not formalized: Remark 1.4, which has no precise statement, and part (ii) of the
 | Lemma 8.1: universality in the bulk | `IsAdmissible.lemma8_1` | `Asymptotics.lean` |
 | Lemmas 8.2, 8.5, 8.6: the Ginibre kernel at the boundary | `lemma8_2`, `lemma8_5`, `lemma8_6` | `Boundary.lean` |
 | Proposition 8.7 | `proposition8_7` | `Ginibre.lean` |
-| Lemmas 2.1, 2.5–2.9, 3.1, 4.1–4.4, 6.1–6.6, 7.1–7.3, 8.8, 8.10, 8.11, Remarks 2.11, 8.3, 8.4 | see the docstrings, which give the numbers | see `blueprint/README.md` |
+| Remark 2.11: `nρ` in place of `n` | included in the statements, which have a real parameter | all |
+| Lemmas 2.1, 2.5–2.9, 3.1, 4.1–4.4, 6.1–6.6, 7.1–7.3, 8.8, 8.10, 8.11, Remarks 8.3, 8.4 | see the docstrings, which give the numbers | see `blueprint/README.md` |
 
 ## Statements
 
