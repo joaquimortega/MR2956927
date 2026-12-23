@@ -302,7 +302,7 @@ end
 end
 
 run_cmd do
-  let source := `WeightedFekete.Equilibrium
+  let source := `WeightedFekete.EquilibriumMeasure
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
@@ -310,9 +310,9 @@ section
 
 @[expose] public section
 
-open MeasureTheory Metric Set Filter AnalysisToolkit
+open MeasureTheory Metric Set Filter AnalysisToolkit InnerProductSpace
 
-open scoped Topology BoundedContinuousFunction
+open scoped Topology
 
 namespace WeightedFekete
 
@@ -620,7 +620,7 @@ section
 
 open MeasureTheory Metric Set Filter AnalysisToolkit
 
-open scoped Topology BoundedContinuousFunction
+open scoped Topology BoundedContinuousFunction ComplexConjugate
 
 namespace WeightedFekete
 

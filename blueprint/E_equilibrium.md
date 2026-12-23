@@ -1,4 +1,4 @@
-# E. The equilibrium measure (`Equilibrium.lean`)
+# E. The equilibrium measure (`EquilibriumMeasure.lean`, steps 3 to 7, and `Equilibrium.lean`, steps 8 and 9)
 
 Theorem 1.1 (2) is quoted in the paper from Saff–Totik; nothing else depends on it. Proof with the tools of the paper. `Q̂` is continuous and `S` is compact by A3 (steps 1, 2 of the first version).
 3. `exists_lipschitzWith_fderiv`. For `|h| ≤ r₀`: `u = ½(Q̂(·+h) + Q̂(·-h))` is subharmonic and `u ≤ ½(Q(·+h)+Q(·-h)) ≤ Q + C|h|²` on `S`; so `u ≤ Q̂ + C|h|²` on `ℂ`. For `f = mollify s Q̂`: `∂²_h f ≤ 2C` for all unit `h`, and `Δf ≥ 0` gives `∂²_h f = Δf - ∂²_{h⊥}f ≥ -2C`. So the gradients are Lipschitz with one constant; `f → Q̂` locally uniformly as `s → 0`: `Q̂ ∈ C^{1,1}`.
