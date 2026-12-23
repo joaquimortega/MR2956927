@@ -9,7 +9,7 @@
 * `lemma8_10`: `ζ = zw̄`. `|ζ| ≤ 1`: `c_k` decreases for `k ≥ N`; Abel: `|1-ζ||∑_{k≥N}c_kζ^k| ≤ 2c_N|ζ|^N`. `|ζ| ≥ 1`: `c_k` increases for `k ≤ N-1`: `|1-ζ||∑_{k<N}c_kζ^k| ≤ 2c_{N-1}|ζ|^N`. Then `c_N|ζ|^Ne^{-t|ζ|} ≤ N^Ne^{-N}/N! ≤ C/√t`, `N/t ≤ 2`, and `|ζ| ≤ (|z|²+|w|²)/2`, `|e^{tζ}|e^{-t(|z|²+|w|²)/2} = e^{-t|z-w|²/2}`. This replaces the asymptotic formulas of Bleher–Mallison and Szegő.
 * `proposition8_7`: `|K| ≤ Ct` settles `√t|z-w| ≤ 8|s|+8` and small `t`; otherwise Lemma 8.8 gives `|z-w| ≤ 2|1-zw̄|`, and `xe^{-x²/2} ≤ 1`.
 
-## D2 `Boundary.lean`
+## D2 `BoundaryKernel.lean` (the functions `Φ` and `𝐅`, Lemmas 8.5, 8.6, (8.4), (8.9)) and `Boundary.lean`
 Let `T_t(ξ) = e^{-tξ}∑_{k<N}(tξ)^k/k!`.
 * `lemma8_2`: `T_t'(ξ) = -t e^{-tξ}(tξ)^{N-1}/(N-1)!`. With `ξ = 1+v/√t`: `d/dv T_t(1+v/√t) → -(2π)^{-1/2}e^{-v²/2}` locally uniformly in `v ∈ ℂ` (Stirling, `log(1+x) = x - x²/2 + O(x³)`), and `T_t(1-M/√t) ≥ 1 - 2/M²` by Chebyshev for the Poisson law. So `T_t(1+v/√t) → Φ(-v)`. Also `K(z₀u,z₀u') = K(u,u')`, and `tξ - t(|u|²+|u'|²)/2 = ab̄ - |a|²/2 - |b|²/2 + i√t Im(a-b)`, `v = a+b̄+ab̄/√t`; the last term cancels in the determinants.
 * `normalCdf_ofReal`: Gaussian integral. `norm_boundaryKernel_sq_le`: formula (*) below and Cauchy–Schwarz. `norm_boundaryKernel_lt_one`: `𝐅(z,z) = Φ(-2Re z) < 1`. See `TauCeti/Probability/Distributions/Gaussian/Cdf.lean`.
