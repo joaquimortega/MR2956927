@@ -702,7 +702,7 @@ theorem tendsto_concTraceSq_ginibre {ρ L R : ℝ} (hρ : 0 < ρ) (hR : 0 < R) {
       ((eventually_boundary hρ hL).mono fun n hn ↦ .of_forall fun u ↦ ?_)
       (integrable_const _) (.of_forall fun u ↦ ?_)
     · refine (norm_integral_le_of_norm_le_const (.of_forall fun u' ↦ hle hn.2.1 _ _)).trans_eq ?_
-      rw [one_mul, measureReal_restrict_apply_univ, areaMeasure_ball 0 hR.le]
+      rw [one_mul, measureReal_restrict_apply_univ, areaMeasure_real_ball 0 hR.le]
     · refine tendsto_integral_filter_of_dominated_convergence (fun _ ↦ 1) (.of_forall fun n ↦
         ((hcont n).comp (Continuous.prodMk_right u)).aestronglyMeasurable)
         ((eventually_boundary hρ hL).mono fun n hn ↦ .of_forall fun u' ↦ hle hn.2.1 _ _)

@@ -6,8 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import WeightedFekete.Projection
-import AnalysisToolkit.Complex.Polar
-import AnalysisToolkit.Complex.Wirtinger.Laplacian
 
 /-!
 # Off-diagonal damping of the correlation kernel in `L²`
@@ -18,8 +16,8 @@ bump `g` at `z` with `Pₜg = 𝐊ₜ(·, z)`, and a weight `e^ψ` with `ψ` of 
 
 ## Implementation notes
 
-* The bump is `π` times the toolkit's `mollifierKernel`; its mean value property is proved in polar
-  coordinates.
+* The bump is `π` times the toolkit's `mollifierKernel`; its mean value property is
+  `integral_mul_radial`, proved in polar coordinates in `WeightedFekete.Projection`.
 * Of the weight `ψ` only two properties are used besides the bounds on its derivatives: it is at
   most `2` on the support of `g`, and it is a constant `≥ k√t δ` off `D(z; 3δ/4)`.
 -/
@@ -37,33 +35,6 @@ open scoped ComplexConjugate ContDiff
 variable {Q : ℂ → WithTop ℝ}
 
 /-! ### A radial bump -/
-
-/-- The integral of a holomorphic function against a radial weight with compact support is the
-value at the centre times the mass of the weight. -/
-private theorem integral_mul_radial {F : ℂ → ℂ} (hF : Differentiable ℂ F) {k : ℂ → ℝ}
-    (hk : Continuous k) (hks : HasCompactSupport k) (hrad : ∀ x y, ‖x‖ = ‖y‖ → k x = k y)
-    (z : ℂ) : ∫ w, F w * (k (w - z) : ℂ) = F z * ∫ w, (k (w - z) : ℂ) := by
-  have hks' : HasCompactSupport fun w ↦ (k (w - z) : ℂ) :=
-    (hks.comp_homeomorph (Homeomorph.subRight z)).comp_left Complex.ofReal_zero
-  have hk' : Continuous fun w ↦ (k (w - z) : ℂ) := by fun_prop
-  have h1 : Integrable fun w ↦ F w * (k (w - z) : ℂ) :=
-    (hF.continuous.mul hk').integrable_of_hasCompactSupport hks'.mul_left
-  have h2 : Integrable fun w ↦ (k (w - z) : ℂ) := hk'.integrable_of_hasCompactSupport hks'
-  have hav (G : ℂ → ℂ) (hG : Differentiable ℂ G) (r : ℝ) (hr : 0 < r) :
-      Real.circleAverage (fun w ↦ G w * (k (w - z) : ℂ)) z r = (k r : ℂ) * G z := by
-    have h3 : Real.circleAverage (fun w ↦ G w * (k (w - z) : ℂ)) z r =
-        Real.circleAverage (fun w ↦ (k r : ℂ) • G w) z r := by
-      refine Real.circleAverage_congr_sphere fun w hw ↦ ?_
-      rw [mem_sphere_iff_norm, abs_of_pos hr] at hw
-      rw [smul_eq_mul, mul_comm, hrad (w - z) r (by simp [hw, abs_of_pos hr])]
-    rw [h3, Real.circleAverage_fun_smul, hG.diffContOnCl.circleAverage, smul_eq_mul]
-  rw [integral_eq_integral_circleAverage z h1, integral_eq_integral_circleAverage z h2,
-    ← integral_const_mul]
-  refine setIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
-  have h4 := hav (fun _ ↦ 1) (differentiable_const 1) r hr
-  simp only [one_mul, mul_one] at h4
-  simp only [hav F hF r hr, h4, Complex.real_smul]
-  ring
 
 /-- A smooth bump of radius `s` and mass `1` for `dA`, which has the mean value property. -/
 private theorem exists_bump : ∃ B : ℝ, 0 < B ∧ ∀ s : ℝ, 0 < s → ∀ z : ℂ, ∃ β : ℂ → ℝ,
@@ -111,13 +82,11 @@ private theorem exists_bump : ∃ B : ℝ, 0 < B ∧ ∀ s : ℝ, 0 < s → ∀ 
       _ = max B 4 / s ^ 3 := by field_simp
   · rw [dist_eq_norm] at hw
     simp [hβ, mollifierKernel_eq_zero hs hw]
-  · have hrad (x y : ℂ) (h : ‖x‖ = ‖y‖) : mollifierKernel s x = mollifierKernel s y := by
-      simp only [mollifierKernel, averagingKernel, radialKernel, h]
-    have h := integral_mul_radial hF (contDiff_mollifierKernel s).continuous
-      (hasCompactSupport_mollifierKernel hs) hrad z
+  · have h := integral_mul_radial hF (contDiff_mollifierKernel s).continuous
+      (hasCompactSupport_mollifierKernel hs) (fun _ _ ↦ mollifierKernel_eq_of_norm_eq s) z
     rw [integral_complex_ofReal, integral_mollifierKernel_sub hs, Complex.ofReal_one,
       mul_one] at h
-    rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity)]
+    rw [integral_areaMeasure_eq]
     have h' : (fun w ↦ F w * (β w : ℂ)) =
         fun w ↦ (Real.pi : ℂ) * (F w * (mollifierKernel s (w - z) : ℂ)) := by
       funext w
@@ -133,21 +102,25 @@ private theorem exists_bump : ∃ B : ℝ, 0 < B ∧ ∀ s : ℝ, 0 < s → ∀ 
 `[5/8, ∞)`. -/
 private noncomputable def ramp (x : ℝ) : ℝ := ∫ τ in (0 : ℝ)..x, smoothCutoff (1 / 2) (5 / 8) τ
 
+/-- The derivative of `ramp` is the cut-off. -/
 private theorem hasDerivAt_ramp (x : ℝ) : HasDerivAt ramp (smoothCutoff (1 / 2) (5 / 8) x) x :=
   (contDiff_smoothCutoff (1 / 2) (5 / 8)).continuous.integral_hasStrictDerivAt 0 x |>.hasDerivAt
 
+/-- `ramp` is of class `C²`. -/
 private theorem contDiff_ramp : ContDiff ℝ 2 ramp := by
   have h : deriv ramp = smoothCutoff (1 / 2) (5 / 8) := funext fun x ↦ (hasDerivAt_ramp x).deriv
   rw [show (2 : ℕ∞ω) = 1 + 1 from rfl, contDiff_succ_iff_deriv]
   exact ⟨fun x ↦ (hasDerivAt_ramp x).differentiableAt, by simp,
     h ▸ (contDiff_smoothCutoff _ _).of_le (by simp)⟩
 
+/-- `ramp x ≤ x` for `x ≥ 0`. -/
 private theorem ramp_le {x : ℝ} (hx : 0 ≤ x) : ramp x ≤ x := by
   have h := intervalIntegral.integral_mono_on (μ := volume) hx
     ((contDiff_smoothCutoff (1 / 2) (5 / 8)).continuous.intervalIntegrable _ _)
     (intervalIntegrable_const (c := (1 : ℝ))) fun τ _ ↦ (smoothCutoff_mem_Icc _ _ τ).2
   simpa [ramp] using h
 
+/-- `ramp` is constant on `[5/8, ∞)`. -/
 private theorem ramp_of_ge {x : ℝ} (hx : 5 / 8 ≤ x) : ramp x = ramp (5 / 8) := by
   have hi (a b : ℝ) : IntervalIntegrable (smoothCutoff (1 / 2) (5 / 8)) volume a b :=
     (contDiff_smoothCutoff _ _).continuous.intervalIntegrable _ _
@@ -159,6 +132,7 @@ private theorem ramp_of_ge {x : ℝ} (hx : 5 / 8 ≤ x) : ramp x = ramp (5 / 8) 
   rw [ramp, ramp, ← intervalIntegral.integral_add_adjacent_intervals (hi 0 (5 / 8)) (hi _ x), h0,
     add_zero]
 
+/-- The constant value of `ramp` is at least `1/2`. -/
 private theorem half_le_ramp : 1 / 2 ≤ ramp (5 / 8) := by
   have hi (a b : ℝ) : IntervalIntegrable (smoothCutoff (1 / 2) (5 / 8)) volume a b :=
     (contDiff_smoothCutoff _ _).continuous.intervalIntegrable _ _
@@ -232,10 +206,12 @@ private theorem deriv_profile {a s δ y : ℝ} (hδ : 0 < δ) (hy : 0 < s ^ 2 + 
   field_simp
   ring
 
+/-- The cut-off is bounded by `1` in absolute value. -/
 private theorem abs_cutoff_le_one (x : ℝ) : |smoothCutoff (1 / 2) (5 / 8) x| ≤ 1 := by
   have h := smoothCutoff_mem_Icc (1 / 2) (5 / 8) x
   exact abs_le.2 ⟨by linarith [h.1], h.2⟩
 
+/-- `√(s² + |w|²)` is at least `s` and at least `|w|`. -/
 private theorem le_sqrt_add_sq (s : ℝ) (w : ℂ) :
     s ≤ √(s ^ 2 + ‖w‖ ^ 2) ∧ ‖w‖ ≤ √(s ^ 2 + ‖w‖ ^ 2) :=
   ⟨Real.le_sqrt_of_sq_le (le_add_of_nonneg_right (sq_nonneg _)),
@@ -253,7 +229,6 @@ private theorem norm_dbar_profile_le {a s δ : ℝ} (ha : 0 ≤ a) (hδ : 0 < δ
     (deriv_profile (a := a) hδ hpos).2.1]
   have hR := le_sqrt_add_sq s (w - z)
   set R := √(s ^ 2 + ‖w - z‖ ^ 2)
-  have : 0 < R := hs.trans_le hR.1
   rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_div, abs_mul, abs_of_nonneg ha,
     abs_of_pos (show 0 < 2 * R by positivity), div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
   calc a * |smoothCutoff (1 / 2) (5 / 8) (R / δ)| * ‖w - z‖ ≤ a * 1 * R := by
@@ -278,7 +253,6 @@ private theorem abs_ddbar_profile_le {a s δ B : ℝ} (ha : 0 ≤ a) (hδ : 0 < 
   set R := √(s ^ 2 + ‖w - z‖ ^ 2)
   have hR0 : 0 < R := hs.trans_le hR.1
   set y := ‖w - z‖ ^ 2
-  have : 0 ≤ y := sq_nonneg _
   set c1 := smoothCutoff (1 / 2) (5 / 8) (R / δ)
   set c2 := deriv (smoothCutoff (1 / 2) (5 / 8)) (R / δ)
   have h1 : |a * c1 / (2 * R)| ≤ a / (2 * s) := by
@@ -316,21 +290,19 @@ private theorem exists_damping {κ : ℝ} (hκ : 0 < κ) : ∃ k : ℝ, 0 < k �
   refine ⟨k / 2, by positivity, fun t ht z δ hδ4 ↦ ?_⟩
   set s := 1 / √t with hs
   have hst : √t = 1 / s := by rw [hs, one_div_one_div]
-  have hs0 : 0 < s := by rw [hs]; have := Real.sqrt_pos.2 ht; positivity
+  have hs0 : 0 < s := by positivity
   have ht' : t = 1 / s ^ 2 := by rw [hs, div_pow, one_pow, Real.sq_sqrt ht.le, one_div_one_div]
   have hsδ : 4 * s ≤ δ := by rw [hs, mul_one_div]; exact hδ4
   have hδ : 0 < δ := by linarith
   set a := k * √t with ha
-  have ha0 : 0 < a := by rw [ha]; have := Real.sqrt_pos.2 ht; positivity
+  have ha0 : 0 < a := by positivity
   set G : ℝ → ℝ := fun y ↦ a * δ * ramp (√(s ^ 2 + y) / δ) with hG
   have hpos (w : ℂ) : 0 < s ^ 2 + ‖w‖ ^ 2 := by positivity
   have hGc (w : ℂ) : ContDiffAt ℝ 2 G (‖w‖ ^ 2) := (deriv_profile (a := a) hδ (hpos w)).1
   have hF : ContDiff ℝ 2 fun w : ℂ ↦ G (‖w‖ ^ 2) :=
     contDiff_iff_contDiffAt.2 fun w ↦
       ContDiffAt.comp w (f := fun w : ℂ ↦ ‖w‖ ^ 2) (hGc w) (contDiff_norm_sq ℝ).contDiffAt
-  have hR (w : ℂ) : s ≤ √(s ^ 2 + ‖w‖ ^ 2) ∧ ‖w‖ ≤ √(s ^ 2 + ‖w‖ ^ 2) :=
-    ⟨Real.le_sqrt_of_sq_le (le_add_of_nonneg_right (sq_nonneg _)),
-      Real.le_sqrt_of_sq_le (le_add_of_nonneg_left (sq_nonneg _))⟩
+  have hR (w : ℂ) : s ≤ √(s ^ 2 + ‖w‖ ^ 2) ∧ ‖w‖ ≤ √(s ^ 2 + ‖w‖ ^ 2) := le_sqrt_add_sq s w
   refine ⟨fun w ↦ G (‖w - z‖ ^ 2), a * δ * ramp (5 / 8), hF.comp (contDiff_id.sub contDiff_const),
     fun w hw ↦ ?_, fun w ↦ ?_, fun w ↦ ?_, ?_, fun w hw ↦ ?_⟩
   · rw [mem_closedBall, dist_eq_norm, not_le] at hw
@@ -374,26 +346,7 @@ private noncomputable def peak (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) (β
   (Real.exp (-(t * finitePart Q z / 2)) : ℂ) * (cplx β w *
     Complex.exp ((t : ℂ) * (cplx (finitePart Q) w - conj (holPart Q z w))))
 
-private theorem norm_peak {t : ℝ} {z w : ℂ} {β : ℂ → ℝ} (hβ : 0 ≤ β w) :
-    ‖peak Q t z β w‖ = Real.exp (-(t * finitePart Q z / 2)) *
-      (β w * Real.exp (t * (finitePart Q w - (holPart Q z w).re))) := by
-  rw [peak, norm_mul, norm_mul, cplx_apply, cplx_apply, Complex.norm_real, Complex.norm_real,
-    Real.norm_of_nonneg (Real.exp_nonneg _), Real.norm_of_nonneg hβ, Complex.norm_exp,
-    Complex.re_ofReal_mul, Complex.sub_re, Complex.ofReal_re, Complex.conj_re]
-
-private theorem differentiable_holPart (z : ℂ) : Differentiable ℂ (holPart Q z) := by
-  unfold holPart
-  fun_prop
-
-private theorem deriv_holPart (z w : ℂ) : deriv (holPart Q z) w =
-    dz (cplx (finitePart Q)) z + dz (dz (cplx (finitePart Q))) z * (w - z) := by
-  have h := (hasDerivAt_id w).sub_const z
-  have h2 := (h.const_mul (dz (cplx (finitePart Q)) z)).add
-    ((h.fun_pow 2).const_mul (dz (dz (cplx (finitePart Q))) z / 2))
-  refine h2.deriv.trans ?_
-  simp
-  ring
-
+/-- The `∂̄`-derivative of the function `peak`. -/
 private theorem dbar_peak {t : ℝ} {z w : ℂ} {β : ℂ → ℝ} (hβ : DifferentiableAt ℝ β w)
     (hq : DifferentiableAt ℝ (finitePart Q) w) :
     dbar (peak Q t z β) w = (Real.exp (-(t * finitePart Q z / 2)) : ℂ) *
@@ -401,7 +354,7 @@ private theorem dbar_peak {t : ℝ} {z w : ℂ} {β : ℂ → ℝ} (hβ : Differ
         (dbar (cplx β) w + cplx β w * ((t : ℂ) *
           conj (dz (cplx (finitePart Q)) w - deriv (holPart Q z) w)))) := by
   have hH : DifferentiableAt ℝ (holPart Q z) w :=
-    (differentiable_holPart z w).restrictScalars ℝ
+    (differentiable_holPart Q z w).restrictScalars ℝ
   have hcH : DifferentiableAt ℝ (fun w ↦ conj (holPart Q z w)) w := hH.conj_comp
   have hcq : DifferentiableAt ℝ (cplx (finitePart Q)) w :=
     Complex.ofRealCLM.differentiableAt.comp w hq
@@ -413,7 +366,7 @@ private theorem dbar_peak {t : ℝ} {z w : ℂ} {β : ℂ → ℝ} (hβ : Differ
     have e1 : dbar (fun w ↦ cplx (finitePart Q) w - conj (holPart Q z w)) w =
         dbar (cplx (finitePart Q)) w - dbar (fun w ↦ conj (holPart Q z w)) w :=
       dbar_sub hcq hcH
-    rw [dbar_const_mul, e1, dbar_conj, dz_eq_deriv (differentiable_holPart z w),
+    rw [dbar_const_mul, e1, dbar_conj, dz_eq_deriv (differentiable_holPart Q z w),
       dbar_cplx_eq_conj_dz, ← map_sub]
   have h2 : dbar (fun w ↦ cplx β w * Complex.exp ((t : ℂ) *
         (cplx (finitePart Q) w - conj (holPart Q z w)))) w =
@@ -438,7 +391,7 @@ private theorem norm_dz_sub_deriv_le {K s : ℝ} {z w : ℂ} (hK : 0 ≤ K) (h0 
   set v : ℂ := (lap Q z : ℂ) * conj (w - z) with hv
   have h2 : ‖u - v‖ ≤ K * dist w z ^ 2 := by
     refine le_of_eq_of_le (congrArg _ ?_) h
-    rw [hu, hv, deriv_holPart]
+    rw [hu, hv, (hasDerivAt_holPart Q z w).deriv]
     ring
   have h3 : ‖v‖ ≤ K * dist w z := by
     rw [hv, norm_mul, Complex.norm_real, RCLike.norm_conj, ← dist_eq_norm, Real.norm_of_nonneg h0]
@@ -473,7 +426,7 @@ private theorem peak_bounds (hQ : IsAdmissible Q) (B : ℝ) (hB : 0 < B) : ∃ r
     fun t ht z hz hsr β hβ hβ0 hβd hβs ↦ ?_⟩
   set s := 1 / √t with hs
   have ht0 : 0 < t := one_pos.trans_le ht
-  have hs0 : 0 < s := by rw [hs]; have := Real.sqrt_pos.2 ht0; positivity
+  have hs0 : 0 < s := by positivity
   have hst : t = 1 / s ^ 2 := by rw [hs, div_pow, one_pow, Real.sq_sqrt ht0.le, one_div_one_div]
   have hnear (w : ℂ) (hw : dist w z < 2 * r₀) : w ∈ thickening (4 * r₀) (droplet Q) :=
     mem_thickening_iff.2 ⟨z, hz, by linarith⟩
@@ -487,7 +440,7 @@ private theorem peak_bounds (hQ : IsAdmissible Q) (B : ℝ) (hB : 0 < B) : ∃ r
   refine ⟨contDiff_iff_contDiffAt.2 fun w ↦ ?_, fun w hw ↦ ?_, hsupp, fun w hw ↦ ?_⟩
   · by_cases hw : dist w z < 2 * r₀
     · have hH : ContDiffAt ℝ 1 (holPart Q z) w :=
-        ((differentiable_holPart z).contDiff.restrict_scalars ℝ).contDiffAt
+        ((differentiable_holPart Q z).contDiff.restrict_scalars ℝ).contDiffAt
       exact contDiffAt_const.mul ((Complex.ofRealCLM.contDiff.contDiffAt.comp w hβ.contDiffAt).mul
         (contDiffAt_const.mul ((Complex.ofRealCLM.contDiff.contDiffAt.comp w
           ((hqc w hw).of_le (by norm_num))).sub
@@ -556,7 +509,7 @@ private theorem ip_peak (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 < t) {z : ℂ} (
     simp only [LinearMap.coe_mk, AddHom.coe_mk, ip]
     set F : ℂ → ℂ := fun w ↦ p.eval w * Complex.exp (-((t : ℂ) * holPart Q z w)) with hF
     have hFd : Differentiable ℂ F :=
-      p.differentiable.mul ((differentiable_holPart z).const_mul _).neg.cexp
+      p.differentiable.mul ((differentiable_holPart Q z).const_mul _).neg.cexp
     have e (w : ℂ) : peak Q t z β w * (expWeight Q (t / 2) w : ℂ) *
         conj (p.eval w * (expWeight Q (t / 2) w : ℂ)) =
         (Real.exp (-(t * finitePart Q z / 2)) : ℂ) * conj (F w * (β w : ℂ)) := by
@@ -585,12 +538,6 @@ private theorem ip_peak (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 < t) {z : ℂ} (
 
 /-! ### The `L²` estimate -/
 
-/-- On the droplet `Q` is finite and equal to `Q̂`. -/
-theorem finitePart_eq_of_mem_droplet {z : ℂ} (hz : z ∈ droplet Q) :
-    Q z ≠ ⊤ ∧ finitePart Q z = equilibriumPotential Q z := by
-  have h : Q z = (equilibriumPotential Q z : WithTop ℝ) := hz
-  exact ⟨h ▸ WithTop.coe_ne_top, by rw [finitePart, h, WithTop.untopD_coe]⟩
-
 /-- The factor `e^{-t(Q - Q̂)}` is `1` on the droplet. -/
 theorem gapWeight_of_mem_droplet (t : ℝ) {z : ℂ} (hz : z ∈ droplet Q) :
     gapWeight Q t z = 1 := by
@@ -607,7 +554,7 @@ private theorem exists_integral_norm_corrKernel_sq_le (hQ : IsAdmissible Q) : �
   have hH := hQ.isL2Space_weightedPoly (one_pos.trans_le ht)
   have hsymm : (fun w ↦ ‖corrKernel Q t z w‖ ^ 2) = fun w ↦ ‖corrKernel Q t w z‖ ^ 2 := by
     funext w
-    rw [corrKernel, corrKernel, ← hH.conj_kernel w z, RCLike.norm_conj]
+    exact congrArg (· ^ 2) (hH.norm_kernel_comm z w)
   refine ⟨hsymm ▸ (hH.memLp _ (hH.kernel_mem z)).integrable_norm_pow two_ne_zero, ?_⟩
   have h1 := h t ht z z
   rw [gapWeight_of_mem_droplet _ hz, mul_one, mul_one] at h1
@@ -647,8 +594,8 @@ private theorem exists_setIntegral_large (hQ : IsAdmissible Q) : ∃ r₁ A c C 
   obtain ⟨B, hB, hbump⟩ := exists_bump
   obtain ⟨r₁, CB, hr₁, hCB, hpeak⟩ := peak_bounds hQ B hB
   obtain ⟨k, hk, hdamp⟩ := exists_damping hκ
-  refine ⟨r₁, 2 * √A, k / 2, CP * (CB * Real.exp 2), hr₁, by have := Real.sqrt_pos.2 hA; positivity,
-    by positivity, by positivity, fun t ht z hz r hr hsr h8 hAr ↦ ?_⟩
+  refine ⟨r₁, 2 * √A, k / 2, CP * (CB * Real.exp 2), hr₁,
+    by positivity, by positivity, by positivity, fun t ht z hz r hr hsr h8 hAr ↦ ?_⟩
   set s := 1 / √t with hs
   have ht0 : 0 < t := one_pos.trans_le ht
   have hsq := Real.sqrt_pos.2 ht0
@@ -682,10 +629,7 @@ private theorem exists_setIntegral_large (hQ : IsAdmissible Q) : ∃ r₁ A c C 
       CB * t ^ 3 * Real.exp 2 * s ^ 2 := by
     refine integral_le_of_le_on_closedBall (z := z) hs0.le (fun w ↦ ?_) (fun w hw ↦ ?_)
       fun w hw ↦ ?_
-    · have : 0 ≤ expWeight Q t w := by
-        unfold expWeight
-        split_ifs
-        exacts [le_rfl, Real.exp_nonneg _]
+    · have := expWeight_nonneg Q t w
       positivity
     · exact mul_le_mul (hgd w hw) (Real.exp_le_exp.2 (hψs w (mem_closedBall.1 hw)))
         (Real.exp_nonneg _) (by positivity)
@@ -701,9 +645,8 @@ private theorem exists_setIntegral_large (hQ : IsAdmissible Q) : ∃ r₁ A c C 
     rw [mem_compl_iff, mem_ball, not_lt] at hw
     have hβw : β w = 0 := hβs w (by linarith)
     have hψw : ψ w = m := hψm w (by rw [mem_closedBall, not_le]; linarith)
-    have hsymm : ‖corrKernel Q t z w‖ = ‖corrKernel Q t w z‖ := by
-      have hH := hQ.isL2Space_weightedPoly ht0
-      rw [corrKernel, corrKernel, ← hH.conj_kernel w z, RCLike.norm_conj]
+    have hsymm : ‖corrKernel Q t z w‖ = ‖corrKernel Q t w z‖ :=
+      (hQ.isL2Space_weightedPoly ht0).norm_kernel_comm z w
     have hg0 : peak Q t z β w = 0 := by simp [peak, cplx_apply, hβw]
     simp only [hg0, zero_mul, zero_sub, norm_neg, hψw, hsymm]
   have hm : k / 2 * √t * r ≤ m := le_trans (le_of_eq (by rw [hδ]; ring)) hkm

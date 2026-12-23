@@ -8,7 +8,6 @@ module
 public import WeightedFekete.Asymptotics
 public import WeightedFekete.Damping
 public import WeightedFekete.EquilibriumMeasure
-import TauCeti.MeasureTheory.Integral.Exp.Decay
 
 /-!
 # Convergence of Fekete measures to the equilibrium measure
@@ -41,44 +40,11 @@ namespace WeightedFekete
 
 /-! ### The exponential kernel -/
 
-/-- The exponential kernel `e^{-b|a-y|}` is integrable. -/
-private lemma integrable_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (a : ℂ) :
-    Integrable fun y : ℂ ↦ Real.exp (-(b * dist a y)) := by
-  simpa only [dist_eq_norm] using
-    (TauCeti.integrable_exp_neg_mul_norm (volume : Measure ℂ) hb).comp_sub_left a
-
-/-- The integral of `e^{-b|a-y|}` for the normalized area measure is `2 / b²`. -/
-private lemma integral_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (a : ℂ) :
-    ∫ y, Real.exp (-(b * dist a y)) ∂areaMeasure = 2 / b ^ 2 := by
-  have h : ∫ y : ℂ, Real.exp (-(b * dist a y)) = ∫ y : ℂ, Real.exp (-b * ‖y‖ ^ (1 : ℝ)) := by
-    rw [← integral_sub_left_eq_self (fun y : ℂ ↦ Real.exp (-b * ‖y‖ ^ (1 : ℝ))) volume a]
-    simp only [Real.rpow_one, dist_eq_norm, neg_mul]
-  have hΓ : Real.Gamma (2 / 1 + 1) = 2 := by
-    rw [div_one, Real.Gamma_add_one two_ne_zero, Real.Gamma_two, mul_one]
-  rw [integral_areaMeasure, h, Complex.integral_exp_neg_mul_rpow le_rfl hb, hΓ, div_one,
-    Real.rpow_neg hb.le, Real.rpow_two]
-  field_simp
-
 namespace IsAdmissible
 
 variable {Q : ℂ → WithTop ℝ}
 
 /-! ### Convergence in the interior of the droplet -/
-
-/-- The gap weight is nonnegative. -/
-private lemma gapWeight_nonneg (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
-  unfold gapWeight
-  split_ifs
-  · exact le_rfl
-  · exact (Real.exp_pos _).le
-
-/-- The gap weight is at most `1`, since `Q̂ ≤ Q`. -/
-private lemma gapWeight_le_one (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
-    gapWeight Q t z ≤ 1 := by
-  unfold gapWeight
-  split_ifs with h
-  · exact zero_le_one
-  exact Real.exp_le_one_iff.2 (neg_nonpos.2 (mul_nonneg ht (sub_nonneg.2 (le_finitePart hQ h))))
 
 /-- The reproducing kernel on the diagonal and the Lagrange functions of a Fekete set: the
 functions `ℓ_a conj 𝐊ₙ(·, a)` have integral `1` and their sum is `𝐊ₙ(y, y)`. -/
@@ -220,13 +186,14 @@ private lemma integral_le_of_le_exp_add {F g : ℂ → ℝ} {a : ℂ} {c C n e�
   have hb0 : 0 < c * √n / 2 := by
     have := Real.sqrt_pos.2 hn
     positivity
-  have hei : Integrable (fun y ↦ Real.exp (-(c * √n / 2 * dist a y))) areaMeasure :=
-    (integrable_exp_neg_mul_dist hb0 a).smul_measure ENNReal.ofReal_ne_top
+  have hei : Integrable (fun y ↦ Real.exp (-(c * √n / 2 * dist a y))) areaMeasure := by
+    simpa only [dist_comm a] using (integral_exp_neg_mul_dist hb0 a).1
   refine (integral_mono_of_nonneg (ae_of_all _ hF0)
     (((hei.const_mul e₁).add (hgi.const_mul e₂)).const_mul (C * n)) (ae_of_all _ h)).trans ?_
   have hval : C * n * (e₁ * ∫ y, Real.exp (-(c * √n / 2 * dist a y)) ∂areaMeasure) =
       C * (8 / c ^ 2) * e₁ := by
-    rw [integral_exp_neg_mul_dist hb0, div_pow, mul_pow, Real.sq_sqrt hn.le]
+    simp only [dist_comm a]
+    rw [(integral_exp_neg_mul_dist hb0 a).2, div_pow, mul_pow, Real.sq_sqrt hn.le]
     field_simp
     ring
   have h2 : C * n * (e₂ * ∫ y, g y ∂areaMeasure) ≤ e₂ * G * C * n := by
@@ -266,7 +233,7 @@ private lemma integrable_abs_sub_mul_norm_kernel (hQ : IsAdmissible Q) {f : ℂ 
     linarith
   · refine (hbd n (by linarith) a y).trans ?_
     have h1 := gapWeight_le_one hQ (show (0 : ℝ) ≤ n / 2 by positivity) a
-    have h2 := gapWeight_nonneg (Q := Q) (n / 2) y
+    have h2 := gapWeight_nonneg Q (n / 2) y
     exact mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity) h1) h2
 
 /-- The differences `∑ f(a) - ∫ f 𝐊ₙ(y, y)` are `o(n)`: Lemma 2.10 (ii) and uniform continuity. -/
@@ -278,7 +245,7 @@ private lemma eventually_integral_abs_sub_mul_norm_kernel_le (hQ : IsAdmissible 
   obtain ⟨G, hG⟩ := hQ.exists_integral_gapWeight_le
   obtain ⟨B, hB⟩ := hfs.exists_bound_of_continuous hf
   have hB0 : 0 ≤ B := (norm_nonneg _).trans (hB 0)
-  have hG0 : 0 ≤ G := (integral_nonneg fun z ↦ gapWeight_nonneg 1 z).trans (hG 1 le_rfl).2
+  have hG0 : 0 ≤ G := (integral_nonneg fun z ↦ gapWeight_nonneg Q 1 z).trans (hG 1 le_rfl).2
   obtain ⟨δ', hδ', hthick⟩ := IsCompact.exists_cthickening_subset_open hfs isOpen_interior hsub
   set δ := δ' / 2 with hδdef
   have hδ : 0 < δ := half_pos hδ'
@@ -320,7 +287,7 @@ private lemma eventually_integral_abs_sub_mul_norm_kernel_le (hQ : IsAdmissible 
   have hn0 : (0 : ℝ) < n := by linarith
   obtain ⟨hgi, hgle⟩ := hG (n / 2) (by linarith)
   set g := gapWeight Q (n / 2)
-  have hg0 : ∀ y, 0 ≤ g y := gapWeight_nonneg _
+  have hg0 : ∀ y, 0 ≤ g y := gapWeight_nonneg Q _
   have hg1 : ∀ y, g y ≤ 1 := gapWeight_le_one hQ (by positivity)
   have hK : ∀ z ∈ droplet Q, ∀ y, ‖corrKernel Q n z y‖ ≤
       C * n * Real.exp (-(c * √n * min (dist z y) (infDist z (droplet Q)ᶜ))) * g y :=
@@ -396,7 +363,7 @@ private lemma tendsto_integral_mul_kernel_diag (hQ : IsAdmissible Q) {f : ℂ �
     have h1 : ‖corrKernel Q n y y‖ ≤ C * n := by
       refine (hb n (by exact_mod_cast hn) y y).trans ?_
       have h2 := gapWeight_le_one hQ (show (0 : ℝ) ≤ n / 2 by positivity) y
-      have h3 := gapWeight_nonneg (Q := Q) (n / 2) y
+      have h3 := gapWeight_nonneg Q (n / 2) y
       exact (mul_le_of_le_one_right (mul_nonneg (by positivity) h3) h2).trans
         (mul_le_of_le_one_right (by positivity) h2)
     rw [norm_mul, norm_mul, norm_inv, Complex.norm_natCast, Complex.norm_real, mul_comm C]

@@ -633,29 +633,6 @@ private lemma setIntegral_areaMeasure (s : Set ℂ) (f : ℂ → ℝ) :
   rw [areaMeasure, Measure.restrict_smul, integral_smul_measure,
     ENNReal.toReal_ofReal (by positivity), smul_eq_mul]
 
-/-- An integral for `dA` is `π⁻¹` times the Lebesgue integral. -/
-private lemma integral_areaMeasure (f : ℂ → ℝ) :
-    ∫ z, f z ∂areaMeasure = Real.pi⁻¹ * ∫ z, f z := by
-  rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity), smul_eq_mul]
-
-/-- The normalized area of a disc. -/
-theorem areaMeasure_ball (c : ℂ) {R : ℝ} (hR : 0 ≤ R) :
-    areaMeasure.real (ball c R) = R ^ 2 := by
-  rw [areaMeasure, measureReal_ennreal_smul_apply, ENNReal.toReal_ofReal (by positivity),
-    measureReal_def, Complex.volume_ball, ENNReal.toReal_mul, ENNReal.toReal_pow,
-    ENNReal.toReal_ofReal hR, ENNReal.coe_toReal, NNReal.coe_real_pi]
-  field_simp
-
-/-- The area measure is s-finite. -/
-instance : SFinite areaMeasure := by
-  unfold areaMeasure
-  infer_instance
-
-/-- A disc has finite area. -/
-private lemma areaMeasure_ball_ne_top (c : ℂ) (R : ℝ) : areaMeasure (ball c R) ≠ ⊤ := by
-  rw [areaMeasure, smul_apply, smul_eq_mul]
-  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top measure_ball_lt_top.ne
-
 /-- A disc has finite area. -/
 theorem isFiniteMeasure_restrict_ball (c : ℂ) (R : ℝ) :
     IsFiniteMeasure (areaMeasure.restrict (ball c R)) :=
@@ -960,7 +937,7 @@ private lemma integral_unitBall_indicator_re :
     refine integral_congr_ae ((ae_restrict_of_ae ae_re_ne_zero).mono fun u hu ↦ ?_)
     rcases lt_or_gt_of_ne hu with hu | hu <;> simp [hh, indicator_apply, hu, hu.not_gt]
   rw [integral_add (hi (fun u ↦ u) measurable_id) (hi (fun u ↦ -1 * u) (measurable_const_mul _)),
-    h1, setIntegral_const, areaMeasure_ball 0 zero_le_one] at h2
+    h1, setIntegral_const, areaMeasure_real_ball 0 zero_le_one] at h2
   simp only [one_pow, smul_eq_mul, mul_one] at h2
   change ∫ u in ball (0 : ℂ) 1, h u ∂areaMeasure = 1 / 2
   linarith
@@ -1197,12 +1174,13 @@ private lemma setIntegral_setIntegral_compl_le {c A B ε R : ℝ} (hA : 0 ≤ A)
   rw [integral_add h12 (integrable_const _),
     integral_add (hi _ measurableSet_ball.compl) (hi _ hTm), integral_indicator_const _
     measurableSet_ball.compl, integral_indicator_const _ hTm, setIntegral_const,
-    areaMeasure_ball _ hR]
+    areaMeasure_real_ball _ hR]
   simp only [smul_eq_mul, mul_one]
   have h1 : (areaMeasure.restrict D).real D'ᶜ = R ^ 2 - (R - A) ^ 2 := by
     rw [measureReal_restrict_apply measurableSet_ball.compl, inter_comm, ← sdiff_eq,
       measureReal_sdiff (ball_subset_ball (by linarith)) measurableSet_ball
-        (areaMeasure_ball_ne_top _ _), areaMeasure_ball _ hR, areaMeasure_ball _ (sub_nonneg.2 hAR)]
+        (areaMeasure_ball_ne_top _ _), areaMeasure_real_ball _ hR,
+      areaMeasure_real_ball _ (sub_nonneg.2 hAR)]
   have h2 : (areaMeasure.restrict D).real T ≤ 2 * B * R := by
     rw [measureReal_restrict_apply hTm]
     refine ENNReal.toReal_le_of_le_ofReal (by positivity) ?_

@@ -7,9 +7,7 @@ module
 
 public import WeightedFekete.Droplet
 import AnalysisToolkit.Complex.Wirtinger.Laplacian
-import AnalysisToolkit.Complex.Polar
-import TauCeti.Analysis.PDE.PoissonIntegral.Ball
-import Mathlib.Analysis.Complex.Harmonic.MeanValue
+import Mathlib.MeasureTheory.Integral.Gamma
 
 /-!
 # Local estimates
@@ -40,6 +38,68 @@ namespace WeightedFekete
 noncomputable def holPart (Q : ℂ → WithTop ℝ) (z w : ℂ) : ℂ :=
   dz (cplx (finitePart Q)) z * (w - z) + dz (dz (cplx (finitePart Q))) z / 2 * (w - z) ^ 2
 
+/-- The derivative of the holomorphic polynomial `H_z`. -/
+theorem hasDerivAt_holPart (Q : ℂ → WithTop ℝ) (z w : ℂ) :
+    HasDerivAt (holPart Q z) (dz (cplx (finitePart Q)) z +
+      dz (dz (cplx (finitePart Q))) z * (w - z)) w := by
+  have h1 : HasDerivAt (fun w : ℂ ↦ w - z) 1 w := (hasDerivAt_id w).sub_const z
+  have h := (h1.const_mul (dz (cplx (finitePart Q)) z)).add
+    ((h1.pow 2).const_mul (dz (dz (cplx (finitePart Q))) z / 2))
+  refine h.congr_deriv ?_
+  push_cast
+  ring
+
+/-- The polynomial `H_z` is entire. -/
+theorem differentiable_holPart (Q : ℂ → WithTop ℝ) (z : ℂ) : Differentiable ℂ (holPart Q z) :=
+  fun w ↦ (hasDerivAt_holPart Q z w).differentiableAt
+
+/-- The integral for the normalized area measure `dA` in terms of the Lebesgue measure. -/
+theorem integral_areaMeasure_eq {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (f : ℂ → E) :
+    ∫ z, f z ∂areaMeasure = Real.pi⁻¹ • ∫ z, f z := by
+  rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity)]
+
+/-- The integral of a real function for `dA` in terms of the Lebesgue measure. -/
+theorem integral_areaMeasure (f : ℂ → ℝ) :
+    ∫ z, f z ∂areaMeasure = Real.pi⁻¹ * ∫ z, f z := by
+  rw [integral_areaMeasure_eq, smul_eq_mul]
+
+/-- The area measure is s-finite. -/
+instance : SFinite areaMeasure := by
+  unfold areaMeasure
+  infer_instance
+
+/-- The disc of radius `r` has mass `r²` for `dA`. -/
+theorem areaMeasure_real_ball (x : ℂ) {r : ℝ} (hr : 0 ≤ r) :
+    areaMeasure.real (ball x r) = r ^ 2 := by
+  rw [areaMeasure, measureReal_ennreal_smul_apply,
+    ENNReal.toReal_ofReal (inv_nonneg.2 Real.pi_pos.le), measureReal_def, Complex.volume_ball,
+    ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal hr, ENNReal.coe_toReal,
+    NNReal.coe_real_pi]
+  field_simp
+
+/-- A disc has finite area. -/
+theorem areaMeasure_ball_ne_top (c : ℂ) (R : ℝ) : areaMeasure (ball c R) ≠ ⊤ := by
+  rw [areaMeasure, smul_apply, smul_eq_mul]
+  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top measure_ball_lt_top.ne
+
+/-- The function `e^{-b |w - z|}` is integrable, and `∫ e^{-b |w - z|} dA(w) = 2 / b²`. -/
+theorem integral_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (z : ℂ) :
+    Integrable (fun w ↦ Real.exp (-(b * dist w z))) areaMeasure ∧
+      ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
+  have h : ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
+    have h1 : ∫ w : ℂ, Real.exp (-(b * dist w z)) = ∫ w : ℂ, Real.exp (-b * ‖w‖ ^ (1 : ℝ)) := by
+      rw [← integral_sub_right_eq_self (fun w : ℂ ↦ Real.exp (-b * ‖w‖ ^ (1 : ℝ))) z]
+      simp only [Real.rpow_one, dist_eq_norm, neg_mul]
+    have h2 : Real.Gamma (2 / 1 + 1) = 2 := by
+      rw [div_one, Real.Gamma_add_one two_ne_zero, Real.Gamma_two, mul_one]
+    rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity), h1,
+      Complex.integral_exp_neg_mul_rpow le_rfl hb, h2, div_one, Real.rpow_neg hb.le,
+      Real.rpow_two, smul_eq_mul]
+    field_simp
+  refine ⟨Integrable.of_integral_ne_zero ?_, h⟩
+  rw [h]
+  positivity
+
 variable {Q : ℂ → WithTop ℝ}
 
 /-- A function of class `C²` on a disc with nonnegative Laplacian there is bounded at the centre by
@@ -52,34 +112,8 @@ private theorem le_circleAverage_of_ddbar_nonneg {F : ℂ → ℝ} {z : ℂ} {r 
       have := h x hx
       unfold ddbar at this
       linarith
-  have hc : ContinuousOn F (closedBall z s) := hF.continuousOn.mono (closedBall_subset_ball hsr)
-  obtain ⟨v, hv, hvc, hve⟩ :=
-    TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere (c := z) (r := s)
-      (g := F) (hc.mono sphere_subset_closedBall)
-  have h1 := (hsub.mono (ball_subset_ball hsr.le)).le_of_le_sphere hc hv hvc
-    (fun x hx ↦ (hve hx).ge) z (by simp [hs.le])
-  refine h1.trans_eq ?_
-  have h2 : InnerProductSpace.HarmonicContOnCl v (ball z |s|) := by
-    rw [abs_of_pos hs]
-    exact ⟨hv, by rwa [closure_ball _ hs.ne']⟩
-  rw [← h2.circleAverage_eq]
-  exact Real.circleAverage_congr_sphere (by simpa [abs_of_pos hs] using hve)
-
-/-- The circle averages of a function continuous on a closed disc depend continuously on the
-radius. -/
-private theorem continuousOn_circleAverage_radius {F : ℂ → ℝ} {z : ℂ} {s : ℝ}
-    (hF : ContinuousOn F (closedBall z s)) :
-    ContinuousOn (fun t ↦ Real.circleAverage F z t) (Icc 0 s) := by
-  have hres : ContinuousOn (fun t ↦ ∫ θ in (0 : ℝ)..2 * Real.pi, F (circleMap z t θ))
-      (Icc 0 s) := by
-    rw [continuousOn_iff_continuous_domRestrict]
-    refine intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
-      (f := fun (x : Icc (0 : ℝ) s) θ ↦ F (circleMap z x θ)) ?_ _ _
-    refine hF.comp_continuous (f := fun p : Icc (0 : ℝ) s × ℝ ↦ circleMap z p.1 p.2)
-      (by unfold circleMap; fun_prop) fun p ↦
-        closedBall_subset_closedBall p.1.property.2
-          (circleMap_mem_closedBall z p.1.property.1 p.2)
-  exact hres.const_smul (2 * Real.pi)⁻¹
+  exact le_circleAverage_of_subharmonicOn_ball hs
+    (hF.continuousOn.mono (closedBall_subset_ball hsr)) (hsub.mono (ball_subset_ball hsr.le))
 
 /-- The sub-mean value inequality on a disc, for the normalized area measure. -/
 private theorem le_setIntegral_ball_of_ddbar_nonneg {F : ℂ → ℝ} {z : ℂ} {r : ℝ} (hr : 0 < r)
@@ -95,7 +129,8 @@ private theorem le_setIntegral_ball_of_ddbar_nonneg {F : ℂ → ℝ} {z : ℂ} 
       refine ContinuousOn.intervalIntegrable ?_
       rw [uIcc_of_le hs.1.le]
       exact (continuous_const.mul continuous_id).continuousOn.smul
-        (continuousOn_circleAverage_radius (hF.continuousOn.mono (closedBall_subset_ball hs.2)))
+        (Real.ContinuousOn.circleAverage (c := z) (hF.continuousOn.mono fun w hw ↦
+          mem_ball_iff_norm.2 (hw.2.trans_lt hs.2)) fun _ hρ ↦ hρ.1)
     have hmono : ∫ t in (0 : ℝ)..s, (2 * Real.pi * t) • F z ≤
         ∫ t in (0 : ℝ)..s, (2 * Real.pi * t) • Real.circleAverage F z t := by
       refine intervalIntegral.integral_mono_on_of_le_Ioo hs.1.le
@@ -191,17 +226,6 @@ private theorem exists_norm_sub_le_of_contDiffOn {E : Type*} [NormedAddCommGroup
   exact (convex_closedBall z ρ).norm_image_sub_le_of_norm_fderiv_le (𝕜 := ℝ)
     (fun x hx ↦ (hf.contDiffAt (hΛ.mem_nhds (hKΛ (hsub hx)))).differentiableAt one_ne_zero)
     (fun x hx ↦ (hM x (hsub hx)).trans (le_max_left _ _)) hz hw
-
-/-- The derivative of the holomorphic polynomial `H_z`. -/
-private theorem hasDerivAt_holPart (Q : ℂ → WithTop ℝ) (z w : ℂ) :
-    HasDerivAt (holPart Q z) (dz (cplx (finitePart Q)) z +
-      dz (dz (cplx (finitePart Q))) z * (w - z)) w := by
-  have h1 : HasDerivAt (fun w : ℂ ↦ w - z) 1 w := (hasDerivAt_id w).sub_const z
-  have h := (h1.const_mul (dz (cplx (finitePart Q)) z)).add
-    ((h1.pow 2).const_mul (dz (dz (cplx (finitePart Q))) z / 2))
-  refine h.congr_deriv ?_
-  push_cast
-  ring
 
 /-- The real derivative of `Q - 2 Re H_z`. -/
 private theorem hasFDerivAt_sub_holPart {z w : ℂ} (hq : DifferentiableAt ℝ (finitePart Q) w) :
@@ -350,8 +374,8 @@ private theorem exists_taylor_bounds {Λ K0 : Set ℂ} (hΛ : IsOpen Λ)
 /-- A weighted polynomial is a polynomial times the weight. -/
 private theorem exists_eq_eval_mul_expWeight {t : ℝ} {f : ℂ → ℂ} (hf : f ∈ weightedPoly Q t) :
     ∃ p : Polynomial ℂ, ∀ z, f z = p.eval z * (expWeight Q (t / 2) z : ℂ) := by
-  obtain ⟨p, -, rfl⟩ := Submodule.mem_map.1 hf
-  exact ⟨p, fun _ ↦ rfl⟩
+  obtain ⟨p, -, hp⟩ := mem_weightedPoly_iff.1 hf
+  exact ⟨p, fun z ↦ (hp z).symm⟩
 
 /-- **Lemma 3.1**: the gradient of `|f|` at `z` is controlled by `|f|` on a circle around `z`, if
 `Q` is close to `2 Re H_z + Q(z)` on the disc. -/
@@ -371,7 +395,7 @@ private theorem norm_fderiv_norm_le {t r K B : ℝ} {z : ℂ} {f : ℂ → ℂ}
     Real.exp (-(t / 2) * (finitePart Q w - 2 * (holPart Q z w).re)) with he
   have hholz : holPart Q z z = 0 := by simp [holPart]
   have hgd : Differentiable ℂ g := fun w ↦
-    p.differentiableAt.mul (((hasDerivAt_holPart Q z w).differentiableAt.const_mul _).cexp)
+    p.differentiableAt.mul (((differentiable_holPart Q z w).const_mul _).cexp)
   have hfge : ∀ w, Q w ≠ ⊤ → ‖f w‖ = ‖g w‖ * e w := by
     intro w hw
     rw [hp, hg, he]
@@ -880,8 +904,7 @@ theorem lemma2_10_i (hQ : IsAdmissible Q) {t₀ : ℝ} (ht₀ : 0 < t₀) : ∃ 
       (mul_le_mul (hdiag x hx) (hdiag y hy) (norm_nonneg _) (by positivity))
   -- the maximum principle in each variable
   have hsymm : ∀ x y, ‖kernel areaMeasure (weightedPoly Q t) x y‖ =
-      ‖kernel areaMeasure (weightedPoly Q t) y x‖ := fun x y ↦ by
-    rw [← hH.conj_kernel x y, RCLike.norm_conj]
+      ‖kernel areaMeasure (weightedPoly Q t) y x‖ := hH.norm_kernel_comm
   have hS : ∀ y ∈ droplet Q, ∀ x, ‖kernel areaMeasure (weightedPoly Q t) x y‖ ≤
       C * t * gapWeight Q (t / 2) x := fun y hy x ↦
     hQ.lemma2_8 htpos (hH.kernel_mem y) (fun v hv ↦ hSS v hv y hy) x

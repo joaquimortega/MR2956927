@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import WeightedFekete.Asymptotics
-import AnalysisToolkit.Complex.Polar
 
 /-!
 # Trace estimates for the concentration operator in the bulk
@@ -48,7 +47,7 @@ variable {Q : ℂ → WithTop ℝ}
 noncomputable def errorScale (n : ℕ) : ℝ := Real.log n ^ 6 / √n
 
 /-- `εₙ → 0`. -/
-private lemma tendsto_errorScale : Tendsto errorScale atTop (𝓝 0) := by
+lemma tendsto_errorScale : Tendsto errorScale atTop (𝓝 0) := by
   have h : Tendsto (fun x : ℝ ↦ Real.log x ^ 6 / √x) atTop (𝓝 0) := by
     have h' := (isLittleO_log_rpow_rpow_atTop (6 : ℝ)
       (by norm_num : (0 : ℝ) < 1 / 2)).tendsto_div_nhds_zero
@@ -56,6 +55,7 @@ private lemma tendsto_errorScale : Tendsto errorScale atTop (𝓝 0) := by
     simp only [Real.sqrt_eq_rpow, Real.rpow_ofNat]
   exact h.comp tendsto_natCast_atTop_atTop
 
+/-- `εₙ ≥ 0`. -/
 private lemma errorScale_nonneg (n : ℕ) : 0 ≤ errorScale n := by
   unfold errorScale
   positivity
@@ -80,6 +80,7 @@ private lemma setIntegral_ball_radial {g : ℝ → ℝ} (hg : Continuous g) (x :
   rw [h, smul_eq_mul]
   field_simp
 
+/-- A continuous function is integrable on discs for `dA`. -/
 private lemma integrableOn_ball_areaMeasure {f : ℂ → ℝ} (hf : Continuous f) (x : ℂ) (r : ℝ) :
     IntegrableOn f (ball x r) areaMeasure := by
   have : IntegrableOn f (ball x r) :=
@@ -87,14 +88,6 @@ private lemma integrableOn_ball_areaMeasure {f : ℂ → ℝ} (hf : Continuous f
       ball_subset_closedBall
   rw [IntegrableOn, areaMeasure, Measure.restrict_smul]
   exact this.integrable.smul_measure ENNReal.ofReal_ne_top
-
-private lemma areaMeasure_real_ball (x : ℂ) {r : ℝ} (hr : 0 ≤ r) :
-    areaMeasure.real (ball x r) = r ^ 2 := by
-  rw [areaMeasure, measureReal_ennreal_smul_apply,
-    ENNReal.toReal_ofReal (inv_nonneg.2 Real.pi_pos.le), measureReal_def, Complex.volume_ball,
-    ENNReal.toReal_mul, ENNReal.toReal_pow, ENNReal.toReal_ofReal hr, ENNReal.coe_toReal,
-    NNReal.coe_real_pi]
-  field_simp
 
 /-- The integral of the square of the Gaussian on a disc around its centre. -/
 private lemma setIntegral_ball_gaussian (a : ℝ) (x : ℂ) {d : ℝ} (hd : 0 ≤ d) :
@@ -109,7 +102,8 @@ private lemma setIntegral_ball_gaussian (a : ℝ) (x : ℂ) {d : ℝ} (hd : 0 �
     ring
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt (fun s _ ↦ h s)
     (Continuous.intervalIntegrable (by fun_prop) _ _)]
-  simp
+  simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero, neg_zero,
+    Real.exp_zero, mul_one, sub_neg_eq_add]
   ring
 
 /-- The loss at the boundary of a disc. -/
@@ -156,6 +150,7 @@ private lemma integrable_setIntegral_norm_kernel_sq {X : Type*} [MeasurableSpace
       exact Finset.sum_mul_sq_le_sq_mul_sq _ _ _
   exact hprod.integral_prod_left
 
+/-- `g² - 2aσ ≤ k²` if `0 ≤ g ≤ a` and `k` is at least `g - σ`. -/
 private lemma sq_sub_le_sq {g k a σ : ℝ} (hg : 0 ≤ g) (hga : g ≤ a) (hσ : 0 ≤ σ)
     (h : g - σ ≤ k) : g ^ 2 - 2 * a * σ ≤ k ^ 2 := by
   have h1 : g * σ ≤ a * σ := mul_le_mul_of_nonneg_right hga hσ
@@ -171,7 +166,6 @@ private lemma trace_bounds {Q : ℂ → WithTop ℝ} {t : ℝ}
       |‖corrKernel Q t x y‖ - a * Real.exp (-(a * dist x y ^ 2 / 2))| ≤ σ) :
     |concTrace Q t (ball z r) - r ^ 2 * a| ≤ r ^ 2 * σ ∧
       r ^ 2 * a - r * √(Real.pi * a) - 2 * a * σ * r ^ 4 ≤ concTraceSq Q t (ball z r) := by
-  have : SFinite areaMeasure := by unfold areaMeasure; infer_instance
   have hlt : areaMeasure (ball z r) < ⊤ := by
     rw [areaMeasure, smul_apply]
     exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top measure_ball_lt_top
@@ -208,7 +202,7 @@ private lemma trace_bounds {Q : ℂ → WithTop ℝ} {t : ℝ}
         refine (((hH.memLp _ (hH.kernel_mem x)).integrable_norm_pow two_ne_zero).congr
           (.of_forall fun y ↦ ?_)).restrict
         simp only [corrKernel]
-        rw [← hH.conj_kernel y x, RCLike.norm_conj]
+        rw [hH.norm_kernel_comm x y]
       set g : ℂ → ℝ := fun y ↦ a ^ 2 * Real.exp (-(a * ‖y - x‖ ^ 2))
       have hg : Continuous g := by fun_prop
       have hle : ∀ y ∈ ball z r, g y - 2 * a * σ ≤ ‖corrKernel Q t x y‖ ^ 2 := fun y hy ↦ by
@@ -300,7 +294,7 @@ private lemma disc_estimates {Q : ℂ → WithTop ℝ} {ρ R ε K lam : ℝ} {n 
   linarith
 
 /-- Comparison of the Gaussians of densities `t l` and `t m`, one of them perturbed by `e`. -/
-private lemma abs_gaussian_sub_le {t l m K s e d₁ d₂ : ℝ} (ht : 0 ≤ t) (hm : 0 ≤ m)
+private lemma abs_perturbed_gaussian_sub_le {t l m K s e d₁ d₂ : ℝ} (ht : 0 ≤ t) (hm : 0 ≤ m)
     (hmK : m ≤ K) (hlm : |l - m| ≤ d₁) (he : |-(t * l * s ^ 2 / 2) + e - -(t * m * s ^ 2 / 2)| ≤ d₂)
     (hd : d₂ ≤ 1) :
     |t * l * Real.exp (-(t * l * s ^ 2 / 2) + e) - t * m * Real.exp (-(t * m * s ^ 2 / 2))| ≤
@@ -338,21 +332,9 @@ private lemma abs_gaussian_sub_le {t l m K s e d₁ d₂ : ℝ} (ht : 0 ≤ t) (
     mul_le_mul hmK h1 (abs_nonneg _) (hm.trans hmK)
   linarith
 
-/-- The modulus of the approximate kernel. -/
-private lemma norm_approxKernel {Q : ℂ → WithTop ℝ} {t : ℝ} (ht : 0 ≤ t) {x y : ℂ}
-    (hx : 0 ≤ lap Q x) :
-    ‖approxKernel Q t x y‖ = t * lap Q x * Real.exp (-(t * lap Q x * dist x y ^ 2 / 2) +
-      -(t * (finitePart Q y - finitePart Q x - 2 * (holPart Q x y).re -
-        lap Q x * dist y x ^ 2) / 2)) := by
-  rw [approxKernel, norm_mul, norm_mul, Complex.norm_of_nonneg ht, Complex.norm_of_nonneg hx,
-    Complex.norm_exp]
-  congr 2
-  simp [Complex.sub_re, Complex.mul_re, dist_comm x y]
-  ring
-
 /-- In the bulk the modulus of the approximate kernel at `(x, y)` is close to the Gaussian of
 the density at the centre `z` of the disc. -/
-private lemma abs_norm_approxKernel_sub_le {Q : ℂ → WithTop ℝ} {t K r : ℝ} {x y z : ℂ}
+private lemma abs_norm_approxKernel_sub_centre_le {Q : ℂ → WithTop ℝ} {t K r : ℝ} {x y z : ℂ}
     (ht : 0 ≤ t) (hK : 0 ≤ K) (hz : 0 ≤ lap Q z) (hzK : lap Q z ≤ K) (hx : 0 ≤ lap Q x)
     (hxy : dist y x ≤ 2 * r) (hlam : |lap Q x - lap Q z| ≤ K * r)
     (hT : |finitePart Q y - finitePart Q x - 2 * (holPart Q x y).re - lap Q x * dist y x ^ 2| ≤
@@ -377,8 +359,10 @@ private lemma abs_norm_approxKernel_sub_le {Q : ℂ → WithTop ℝ} {t K r : �
       rw [abs_mul, abs_of_nonneg (by positivity : 0 ≤ t * dist x y ^ 2 / 2), dist_comm]
       gcongr
     linarith
-  have h := abs_gaussian_sub_le ht hz hzK hlam hvw hsmall
-  rwa [he_def, ← norm_approxKernel ht hx] at h
+  have h := abs_perturbed_gaussian_sub_le ht hz hzK hlam hvw hsmall
+  refine le_of_eq_of_le ?_ h
+  rw [he_def, norm_approxKernel ht hx, ← dist_eq_norm, dist_comm y x]
+  ring_nf
 
 /-- The elementary conditions on `n` in the bulk. -/
 private lemma eventually_scales {ρ : ℝ} (hρ : 0 < ρ) (A c : ℝ) (hc : 0 < c) (R : ℝ) {η : ℝ}
@@ -483,7 +467,6 @@ private lemma bulk_approx (hQ : IsAdmissible Q) {ρ R : ℝ} (hρ : 0 < ρ) (hR 
   have hxd : 2 * δ ≤ infDist x (droplet Q)ᶜ := by
     have := infDist_le_infDist_add_dist (s := (droplet Q)ᶜ) (x := z) (y := x)
     rw [dist_comm] at this
-    have : logScale n = 2 * δ := by rw [hδ]; ring
     linarith
   have hxS : x ∈ droplet Q := by
     by_contra hxS
@@ -522,7 +505,8 @@ private lemma bulk_approx (hQ : IsAdmissible Q) {ρ R : ℝ} (hρ : 0 < ρ) (hR 
     have := mul_le_mul_of_nonneg_left h1s (by positivity : 0 ≤ 6 * ρ * K * R ^ 3)
     rw [htr3]
     linarith
-  have h2 := abs_norm_approxKernel_sub_le (by positivity : 0 ≤ t) hK.le (hc₀.le.trans hlz) hlzK
+  have h2 := abs_norm_approxKernel_sub_centre_le (by positivity : 0 ≤ t) hK.le
+    (hc₀.le.trans hlz) hlzK
     (hc₀.le.trans hlx) hxy hlam hT hsmall
   have h3 : t * (3 * (K * r) + 2 * K * (6 * K * (t * r ^ 3))) ≤
       ρ * n * ((3 * K * R + 12 * ρ * K ^ 2 * R ^ 3) * errorScale n) := by

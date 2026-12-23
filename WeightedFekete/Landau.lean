@@ -50,12 +50,6 @@ private theorem areaMeasure_ball (z : ℂ) {r : ℝ} (hr : 0 ≤ r) :
     ← ENNReal.ofReal_pow hr, mul_left_comm, ← ENNReal.ofReal_mul (by positivity),
     inv_mul_cancel₀ Real.pi_ne_zero, ENNReal.ofReal_one, mul_one]
 
-/-- The weight `gapWeight` is nonnegative. -/
-theorem gapWeight_nonneg (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
-  rw [gapWeight]
-  split_ifs
-  exacts [le_rfl, (Real.exp_pos _).le]
-
 /-- The inequality of Cauchy–Schwarz for nonnegative functions. -/
 private theorem sq_integral_mul_le {μ : Measure ℂ} {u v : ℂ → ℝ} (hu : MemLp u 2 μ)
     (hv : MemLp v 2 μ) (hu0 : ∀ x, 0 ≤ u x) (hv0 : ∀ x, 0 ≤ v x) :
@@ -746,9 +740,6 @@ private theorem setIntegral_norm_sq_le_of_kernel {H : Submodule ℂ (ℂ → ℂ
   set d : Fin (finrank ℂ H) → ℂ := fun i ↦ c i / l i with hdd
   set h : ℂ → ℂ := fun ζ ↦ ∑ i, d i * (b i : ℂ → ℂ) ζ with hh
   have : IsFiniteMeasure (areaMeasure.restrict Ω) := isFiniteMeasure_restrict.2 hΩ
-  have : SFinite areaMeasure := by
-    unfold areaMeasure
-    infer_instance
   have hm (i) : MemLp (b i : ℂ → ℂ) 2 areaMeasure := hH.memLp _ (b i).property
   have hhm : MemLp h 2 areaMeasure := by
     have := memLp_finsetSum (μ := areaMeasure) (p := 2) Finset.univ

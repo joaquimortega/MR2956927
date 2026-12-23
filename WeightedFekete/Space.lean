@@ -190,6 +190,11 @@ theorem conj_kernel (hH : IsL2Space μ H) (x y : X) : conj (kernel μ H x y) = k
   obtain ⟨b, hb⟩ := hH.exists_isONB
   simp [hH.kernel_eq_sum hb, mul_comm]
 
+/-- The modulus of the kernel is symmetric. -/
+theorem norm_kernel_comm (hH : IsL2Space μ H) (x y : X) :
+    ‖kernel μ H x y‖ = ‖kernel μ H y x‖ := by
+  rw [← hH.conj_kernel x y, RCLike.norm_conj]
+
 /-- The formula `P u (x) = ∑ⱼ ⟨u, bⱼ⟩ bⱼ(x)` for the projection. -/
 private theorem ip_kernel_eq_sum (hH : IsL2Space μ H) {b : Basis (Fin (finrank ℂ H)) ℂ H}
     (hb : IsONB μ H b) {u : X → ℂ} (hu : MemLp u 2 μ) (x : X) :
@@ -215,9 +220,7 @@ theorem integral_norm_kernel_sq (hH : IsL2Space μ H) (x : X) :
     ((∫ y, ‖kernel μ H x y‖ ^ 2 ∂μ : ℝ) : ℂ) = kernel μ H x x := by
   have h := hH.reproducing (hH.kernel_mem x) x
   rw [ip_self] at h
-  have h' : ∀ y, ‖kernel μ H x y‖ = ‖kernel μ H y x‖ := fun y ↦ by
-    rw [← hH.conj_kernel y x, RCLike.norm_conj]
-  simp_rw [h']
+  simp_rw [hH.norm_kernel_comm x]
   exact h
 
 /-- `|f(x)|² ≤ 𝐊(x, x) ‖f‖²`. -/
@@ -245,9 +248,7 @@ theorem norm_sq_le (hH : IsL2Space μ H) {f : X → ℂ} (hf : f ∈ H) (x : X) 
 /-- `∫ |𝐊(y, x)|² dμ(y) = |𝐊(x, x)|`. -/
 private theorem integral_norm_kernel_sq_left (hH : IsL2Space μ H) (x : X) :
     ∫ y, ‖kernel μ H y x‖ ^ 2 ∂μ = ‖kernel μ H x x‖ := by
-  have h' : ∀ y, ‖kernel μ H y x‖ = ‖kernel μ H x y‖ := fun y ↦ by
-    rw [← hH.conj_kernel x y, RCLike.norm_conj]
-  simp_rw [h']
+  simp_rw [hH.norm_kernel_comm _ x]
   rw [← hH.integral_norm_kernel_sq x, Complex.norm_of_nonneg
     (integral_nonneg fun y ↦ sq_nonneg _)]
 

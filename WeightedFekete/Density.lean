@@ -63,13 +63,6 @@ private theorem tendsto_shift_div_sq {E : ℝ → ℝ} (hE : Tendsto (fun R ↦ 
   field_simp
   ring
 
-/-- `εₙ → 0`. -/
-private theorem tendsto_errorScale : Tendsto errorScale atTop (𝓝 0) := by
-  have h := (isLittleO_log_rpow_rpow_atTop 6 (by norm_num : (0 : ℝ) < 1 / 2)).tendsto_div_nhds_zero
-  refine (h.comp tendsto_natCast_atTop_atTop).congr fun n ↦ ?_
-  simp only [Function.comp_apply, errorScale, Real.sqrt_eq_rpow]
-  norm_cast
-
 /-- Points at distance `3 δₙ` from the complement of the droplet belong to `Sₙ`. -/
 private theorem mem_innerDroplet_of_le {n : ℕ} {z : ℂ} (hz : z ∈ droplet Q)
     (hd : 3 * logScale n ≤ infDist z (droplet Q)ᶜ) : z ∈ innerDroplet Q n := by

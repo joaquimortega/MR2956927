@@ -7,14 +7,12 @@ module
 
 public import WeightedFekete.Space
 public import WeightedFekete.Subharmonic
-import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
-import Mathlib.LinearAlgebra.Lagrange
 
 /-!
 # The droplet, weighted polynomials and Fekete sets
 
-Lemma 2.8 (the maximum principle for weighted polynomials), Theorem 1.1 (1), and the estimate (6.3)
-of the Lagrange functions of a Fekete set.
+Lemma 2.8 (the maximum principle for weighted polynomials), the existence of Fekete sets, Theorem
+1.1 (1), and the estimate (6.3) of the Lagrange functions of a Fekete set.
 
 The suprema defining `Q̂` are bounded by the Bernstein–Walsh inequality, starting from a disc
 centred at a minimum point of `Q`, which lies in the droplet.
@@ -43,29 +41,42 @@ noncomputable def gapWeight (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : ℝ 
 
 variable {Q : ℂ → WithTop ℝ}
 
-private lemma coe_finitePart {z : ℂ} (h : Q z ≠ ⊤) : (finitePart Q z : WithTop ℝ) = Q z := by
+/-- The factor `e^{-t(Q - Q̂)}` is nonnegative. -/
+lemma gapWeight_nonneg (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
+  unfold gapWeight
+  split_ifs
+  exacts [le_rfl, (Real.exp_pos _).le]
+
+/-- A finite value of the weight is the coercion of its finite part. -/
+lemma coe_finitePart {z : ℂ} (h : Q z ≠ ⊤) : (finitePart Q z : WithTop ℝ) = Q z := by
   obtain ⟨a, ha⟩ := WithTop.ne_top_iff_exists.1 h
   simp [finitePart, ← ha]
 
+/-- Below a finite value of the weight, comparisons are those of the finite part. -/
 private lemma coe_le_iff_le_finitePart {z : ℂ} (h : Q z ≠ ⊤) {a : ℝ} :
     (a : WithTop ℝ) ≤ Q z ↔ a ≤ finitePart Q z := by
   rw [← coe_finitePart h, WithTop.coe_le_coe]
 
-private lemma expWeight_of_ne_top {z : ℂ} (h : Q z ≠ ⊤) (t : ℝ) :
+/-- Where the weight is finite, `e^{-tQ}` is the exponential of the finite part. -/
+lemma expWeight_of_ne_top {z : ℂ} (h : Q z ≠ ⊤) (t : ℝ) :
     expWeight Q t z = Real.exp (-(t * finitePart Q z)) := ite_eq_right h
 
+/-- `e^{-tQ}` vanishes where `Q = +∞`. -/
 private lemma expWeight_of_eq_top {z : ℂ} (h : Q z = ⊤) (t : ℝ) : expWeight Q t z = 0 :=
     ite_eq_left h
 
-private lemma expWeight_nonneg (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ expWeight Q t z := by
+/-- The factor `e^{-tQ}` is nonnegative. -/
+lemma expWeight_nonneg (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ expWeight Q t z := by
   unfold expWeight
   split_ifs
   exacts [le_rfl, (Real.exp_pos _).le]
 
+/-- The factor `e^{-tQ}` is positive where the weight is finite. -/
 private lemma expWeight_pos {z : ℂ} (h : Q z ≠ ⊤) (t : ℝ) : 0 < expWeight Q t z := by
   rw [expWeight_of_ne_top h]
   exact Real.exp_pos _
 
+/-- `e^{-tQ}` is upper semicontinuous if `Q` is lower semicontinuous and `t > 0`. -/
 private lemma upperSemicontinuous_expWeight (hQ : LowerSemicontinuous Q) {t : ℝ} (ht : 0 < t) :
     UpperSemicontinuous (expWeight Q t) := by
   intro x y (hy : expWeight Q t x < y)
@@ -85,6 +96,7 @@ private lemma upperSemicontinuous_expWeight (hQ : LowerSemicontinuous Q) {t : �
   rw [expWeight_of_ne_top h, ← Real.lt_log_iff_exp_lt hy0]
   linarith
 
+/-- A product of nonnegative upper semicontinuous functions is upper semicontinuous. -/
 private lemma upperSemicontinuous_mul {X : Type*} [TopologicalSpace X] {f g : X → ℝ}
     (hf : UpperSemicontinuous f) (hg : UpperSemicontinuous g) (hf0 : ∀ x, 0 ≤ f x)
     (hg0 : ∀ x, 0 ≤ g x) : UpperSemicontinuous fun x ↦ f x * g x := by
@@ -92,11 +104,11 @@ private lemma upperSemicontinuous_mul {X : Type*} [TopologicalSpace X] {f g : X 
   have hc : ContinuousAt (fun δ : ℝ ↦ (f x + δ) * (g x + δ)) 0 := by fun_prop
   have h1 : ∀ᶠ δ in 𝓝[>] (0 : ℝ), (f x + δ) * (g x + δ) < y :=
     nhdsWithin_le_nhds (hc.eventually_lt_const (by simpa using hy))
-  obtain ⟨δ, hδ, hδ0⟩ := (h1.and self_mem_nhdsWithin).exists
-  have : (0 : ℝ) < δ := hδ0
+  obtain ⟨δ, hδ, hδ0 : (0 : ℝ) < δ⟩ := (h1.and self_mem_nhdsWithin).exists
   filter_upwards [hf x (f x + δ) (by linarith), hg x (g x + δ) (by linarith)] with x' h2 h3
   exact (mul_le_mul h2.le h3.le (hg0 x') (by linarith [hf0 x])).trans_lt hδ
 
+/-- A finite product of nonnegative upper semicontinuous functions is upper semicontinuous. -/
 private lemma upperSemicontinuous_prod {X ι : Type*} [TopologicalSpace X] (s : Finset ι)
     {f : ι → X → ℝ} (hf : ∀ i, UpperSemicontinuous (f i)) (hf0 : ∀ i x, 0 ≤ f i x) :
     UpperSemicontinuous fun x ↦ ∏ i ∈ s, f i x := by
@@ -107,6 +119,8 @@ private lemma upperSemicontinuous_prod {X ι : Type*} [TopologicalSpace X] (s : 
     simp_rw [Finset.prod_insert ha]
     exact upperSemicontinuous_mul (hf a) ih (hf0 a) fun x ↦ Finset.prod_nonneg fun i _ ↦ hf0 i x
 
+/-- An upper semicontinuous function which is eventually not larger than one of its values attains
+its maximum. -/
 private lemma exists_forall_le_of_upperSemicontinuous {X : Type*} [TopologicalSpace X]
     {F : X → ℝ} (hF : UpperSemicontinuous F) (x₀ : X) (h : ∀ᶠ x in cocompact X, F x ≤ F x₀) :
     ∃ x₁, ∀ x, F x ≤ F x₁ := by
@@ -118,11 +132,13 @@ private lemma exists_forall_le_of_upperSemicontinuous {X : Type*} [TopologicalSp
   · exact hmax (mem_insert_of_mem _ hx)
   · exact (show F x ≤ F x₀ from hKF hx).trans (hmax (mem_insert x₀ K))
 
+/-- `log |z|²` tends to infinity with `z`. -/
 private lemma tendsto_log_norm_sq :
     Tendsto (fun z : ℂ ↦ Real.log (‖z‖ ^ 2)) (cobounded ℂ) atTop :=
   Real.tendsto_log_atTop.comp
     ((tendsto_pow_atTop two_ne_zero).comp tendsto_norm_cobounded_atTop)
 
+/-- An admissible weight attains its minimum, which is finite. -/
 private lemma exists_forall_le_Q (hQ : IsAdmissible Q) :
     ∃ z₁, Q z₁ ≠ ⊤ ∧ ∀ z, Q z₁ ≤ Q z := by
   obtain ⟨z₀, hz₀⟩ := hQ.exists_ne_top
@@ -142,10 +158,12 @@ private lemma exists_forall_le_Q (hQ : IsAdmissible Q) :
   · exact hmin (mem_insert_of_mem _ hz)
   · exact h0.trans (hKQ hz)
 
+/-- An admissible weight is bounded from below. -/
 private lemma exists_coe_le_Q (hQ : IsAdmissible Q) : ∃ m : ℝ, ∀ z, (m : WithTop ℝ) ≤ Q z := by
   obtain ⟨z₁, h1, h2⟩ := exists_forall_le_Q hQ
   exact ⟨finitePart Q z₁, fun z ↦ (coe_finitePart h1).le.trans (h2 z)⟩
 
+/-- A constant which is a lower bound of `Q` belongs to `SH_Q`. -/
 private lemma const_mem_subharmonicMinorants {m : ℝ} (hm : ∀ z, (m : WithTop ℝ) ≤ Q z) :
     (fun _ ↦ m) ∈ subharmonicMinorants Q :=
   ⟨isSubharmonic_const m, ⟨m, fun _ ↦ le_add_of_nonneg_left Real.posLog_nonneg⟩, hm⟩
@@ -190,6 +208,7 @@ private lemma exists_bound_minorants (hQ : IsAdmissible Q) :
   push_cast at h1 ⊢
   linarith [le_max_right M (M + 2 * (Real.log 2 + Real.posLog ‖z₁‖) - 2 * Real.log r)]
 
+/-- The values at a point of the members of `SH_Q` are bounded. -/
 private lemma bddAbove_minorants (hQ : IsAdmissible Q) (z : ℂ) :
     BddAbove ((fun u : ℂ → ℝ ↦ u z) '' subharmonicMinorants Q) := by
   obtain ⟨C, hC⟩ := exists_bound_minorants hQ
@@ -199,16 +218,20 @@ private lemma bddAbove_minorants (hQ : IsAdmissible Q) (z : ℂ) :
 
 /-! ### Weighted polynomials -/
 
-private lemma mem_weightedPoly_iff {t : ℝ} {f : ℂ → ℂ} :
+/-- The elements of the space of weighted polynomials are the functions `p e^{-tQ/2}` with
+`deg p < ⌈t⌉`. -/
+lemma mem_weightedPoly_iff {t : ℝ} {f : ℂ → ℂ} :
     f ∈ weightedPoly Q t ↔ ∃ p : Polynomial ℂ, p.degree < (⌈t⌉₊ : ℕ) ∧
       ∀ z, p.eval z * (expWeight Q (t / 2) z : ℂ) = f z := by
   simp only [weightedPoly, Submodule.mem_map, Polynomial.mem_degreeLT, funext_iff,
     LinearMap.coe_mk, AddHom.coe_mk]
 
+/-- A nonzero polynomial of degree less than `⌈t⌉` has degree less than `t`. -/
 private lemma natDegree_lt_of_degree_lt_ceil {p : Polynomial ℂ} (hp : p ≠ 0) {t : ℝ}
     (h : p.degree < (⌈t⌉₊ : ℕ)) : (p.natDegree : ℝ) < t :=
   Nat.lt_ceil.1 ((Polynomial.natDegree_lt_iff_degree_lt hp).2 h)
 
+/-- A polynomial `p` is bounded by a multiple of `(1 + |z|) ^ deg p`. -/
 private lemma exists_norm_eval_le (p : Polynomial ℂ) :
     ∃ K : ℝ, 0 ≤ K ∧ ∀ z : ℂ, ‖p.eval z‖ ≤ K * (1 + ‖z‖) ^ p.natDegree := by
   refine ⟨∑ i ∈ Finset.range (p.natDegree + 1), ‖p.coeff i‖,
@@ -257,6 +280,7 @@ private lemma exists_pow_mul_expWeight_le (hQ : IsAdmissible Q) {t : ℝ} (ht : 
   · exact le_max_of_le_left (hB ⟨z, hz, rfl⟩)
   · exact le_max_of_le_right (hKQ hz)
 
+/-- A nonnegative function which decays like `(1 + |z|) ^ (-4)` is integrable. -/
 private lemma integrable_areaMeasure_of_le {g : ℂ → ℝ} (hg : AEStronglyMeasurable g volume)
     (hg0 : ∀ z, 0 ≤ g z) {C : ℝ} (h : ∀ z, g z ≤ C * (1 + ‖z‖) ^ (-4 : ℝ)) :
     Integrable g areaMeasure := by
@@ -267,6 +291,7 @@ private lemma integrable_areaMeasure_of_le {g : ℂ → ℝ} (hg : AEStronglyMea
   rw [Real.norm_of_nonneg (hg0 z)]
   exact h z
 
+/-- `x⁴ a ≤ B` gives `a ≤ B x ^ (-4)` for `x > 0`. -/
 private lemma le_mul_rpow_neg_four {a B x : ℝ} (hx : 0 < x) (h : x ^ 4 * a ≤ B) :
     a ≤ B * x ^ (-4 : ℝ) := by
   rw [Real.rpow_neg hx.le, show (4 : ℝ) = (4 : ℕ) by norm_num, Real.rpow_natCast,
@@ -321,6 +346,7 @@ private lemma isSubharmonic_log_max_and_growth {p : Polynomial ℂ} {t ε : ℝ}
 
 /-! ### Upper semicontinuity of circle integrals -/
 
+/-- A measurable function which is bounded on a circle is integrable on it. -/
 private lemma circleIntegrable_of_measurable {f : ℂ → ℝ} (hf : Measurable f) {c : ℂ} {r C : ℝ}
     (h : ∀ x ∈ sphere c |r|, ‖f x‖ ≤ C) : CircleIntegrable f c r := by
   rw [CircleIntegrable, intervalIntegrable_iff]
@@ -328,6 +354,8 @@ private lemma circleIntegrable_of_measurable {f : ℂ → ℝ} (hf : Measurable 
     (hf.comp (continuous_circleMap c r).measurable).aestronglyMeasurable
     (ae_of_all _ fun θ ↦ h _ (circleMap_mem_sphere' c r θ))
 
+/-- The circle averages of an upper semicontinuous function which is bounded from below are upper
+semicontinuous in the centre. -/
 private lemma eventually_circleAverage_le {w : ℂ → ℝ} (hw : UpperSemicontinuous w) {m B r : ℝ}
     (hr : 0 < r) (hm : ∀ x, m ≤ w x) {z : ℂ} (hB : ∀ x ∈ closedBall z (r + 1), w x ≤ B)
     {x : ℕ → ℂ} (hx : Tendsto x atTop (𝓝 z)) {η : ℝ} (hη : 0 < η) :
@@ -400,11 +428,7 @@ private lemma eventually_circleAverage_le {w : ℂ → ℝ} (hw : UpperSemiconti
 
 /-! ### The Vandermonde determinant -/
 
-private lemma vandermonde_nonneg (Q : ℂ → WithTop ℝ) (n : ℕ) (z : Fin n → ℂ) :
-    0 ≤ vandermonde Q n z :=
-  mul_nonneg (Finset.prod_nonneg fun _ _ ↦ Finset.prod_nonneg fun _ _ ↦ sq_nonneg _)
-    (Finset.prod_nonneg fun _ _ ↦ expWeight_nonneg _ _ _)
-
+/-- The weighted Vandermonde determinant is upper semicontinuous. -/
 private lemma upperSemicontinuous_vandermonde (hQ : LowerSemicontinuous Q) {n : ℕ} (hn : 0 < n) :
     UpperSemicontinuous (vandermonde Q n) := by
   refine upperSemicontinuous_mul (Continuous.upperSemicontinuous (by fun_prop))
@@ -415,6 +439,7 @@ private lemma upperSemicontinuous_vandermonde (hQ : LowerSemicontinuous Q) {n : 
   exact (continuous_apply i).continuousAt.eventually
     (upperSemicontinuous_expWeight hQ (Nat.cast_pos.2 hn) (x i) y hy)
 
+/-- If the droplet is nonempty, the weighted Vandermonde determinant takes positive values. -/
 private lemma exists_vandermonde_pos (hQ : IsAdmissible Q) (hS : (droplet Q).Nonempty) (n : ℕ) :
     ∃ z : Fin n → ℂ, 0 < vandermonde Q n z := by
   obtain ⟨Λ, hΛo, hSΛ, hfin, -, -⟩ := hQ.smooth
@@ -439,11 +464,11 @@ private lemma exists_vandermonde_pos (hQ : IsAdmissible Q) (hS : (droplet Q).Non
   exact pow_pos (norm_pos_iff.2 (sub_ne_zero.2
     (hinj.ne (Finset.mem_Ioi.1 hj).ne))) 2
 
+/-- The Vandermonde determinant is bounded by a product of functions of one variable. -/
 private lemma vandermonde_le (n : ℕ) (w : Fin n → ℂ) :
     vandermonde Q n w ≤ ∏ i, ((1 + ‖w i‖) ^ (4 * n) * expWeight Q n (w i)) := by
   set a : Fin n → ℝ := fun i ↦ 1 + ‖w i‖ with ha
   have ha1 : ∀ i, 1 ≤ a i := fun i ↦ le_add_of_nonneg_right (norm_nonneg _)
-  have : ∀ i, 0 ≤ a i := fun i ↦ zero_le_one.trans (ha1 i)
   rw [Finset.prod_mul_distrib]
   refine mul_le_mul_of_nonneg_right ?_
     (Finset.prod_nonneg fun _ _ ↦ expWeight_nonneg _ _ _)
@@ -695,9 +720,6 @@ theorem le_equilibriumPotential_of_le_on_droplet (hQ : IsAdmissible Q) {u : ℂ 
     (h : ∀ z ∈ droplet Q, u z ≤ finitePart Q z + c) (z : ℂ) :
     u z ≤ equilibriumPotential Q z + c := by
   obtain ⟨z₁, hz₁, hle⟩ := hQ.exists_mem_droplet_forall_sub_le hu hg
-  have : Q z₁ ≠ ⊤ := by
-    rw [show Q z₁ = _ from hz₁]
-    exact WithTop.coe_ne_top
   have hm : u z₁ - finitePart Q z₁ ≤ c := by linarith [h z₁ hz₁]
   have hmem : (fun z ↦ u z - c) ∈ subharmonicMinorants Q := by
     refine ⟨?_, ?_, fun x ↦ ?_⟩
@@ -780,7 +802,6 @@ theorem equilibriumPotential_mem (hQ : IsAdmissible Q) :
     have h3 : f x ≤ B := (h2 x).trans (hB ⟨x, hx, rfl⟩)
     exact abs_le.2 ⟨by linarith [neg_abs_le m, abs_nonneg B, h1 x],
       by linarith [le_abs_self B, abs_nonneg m]⟩
-  have : Measurable V := hQ.lowerSemicontinuous_equilibriumPotential.measurable
   have hVavg : ∀ x r, 0 < r → V x ≤ Real.circleAverage w x r := fun x r hr ↦ by
     refine csSup_le (hQ.subharmonicMinorants_nonempty.image _) ?_
     rintro _ ⟨u, hu, rfl⟩
@@ -912,10 +933,7 @@ theorem lemma2_8 (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 < t) {f : ℂ → ℂ}
     (hf : f ∈ weightedPoly Q t) {M : ℝ} (hM : ∀ z ∈ droplet Q, ‖f z‖ ≤ M) (z : ℂ) :
     ‖f z‖ ≤ M * gapWeight Q (t / 2) z := by
   obtain ⟨p, hpd, hpf⟩ := mem_weightedPoly_iff.1 hf
-  have hg0 : 0 ≤ gapWeight Q (t / 2) z := by
-    unfold gapWeight
-    split_ifs
-    exacts [le_rfl, (Real.exp_pos _).le]
+  have hg0 : 0 ≤ gapWeight Q (t / 2) z := gapWeight_nonneg Q (t / 2) z
   obtain ⟨a, ha⟩ := hQ.droplet_nonempty
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM a ha)
   have key : ∀ M', M < M' → ‖f z‖ ≤ M' * gapWeight Q (t / 2) z := by
@@ -989,9 +1007,7 @@ theorem exists_integral_gapWeight_le (hQ : IsAdmissible Q) : ∃ C : ℝ, ∀ t 
     · rw [zero_mul]
     · rw [← Real.exp_add]
       ring_nf
-  have hg0 : ∀ t z, 0 ≤ gapWeight Q t z := fun t z ↦ by
-    rw [hg]
-    exact mul_nonneg (expWeight_nonneg _ _ _) (Real.exp_pos _).le
+  have hg0 : ∀ t z, 0 ≤ gapWeight Q t z := gapWeight_nonneg Q
   have hgm : ∀ t, 0 < t → AEStronglyMeasurable (gapWeight Q t) volume := fun t ht ↦ by
     rw [funext (hg t)]
     exact ((upperSemicontinuous_expWeight hQ.lowerSemicontinuous ht).measurable.mul
@@ -1218,6 +1234,25 @@ theorem theorem1_1_subset (hQ : IsAdmissible Q) {n : ℕ} {F : Finset ℂ} (hF :
   rw [max_eq_left (hpa ▸ hεle a hafin), hpa, Real.log_exp, inv_mul_cancel_left₀ hn.ne',
     coe_finitePart hafin]
 
+/-- On the droplet `Q` is finite and equal to `Q̂`. -/
+theorem finitePart_eq_of_mem_droplet {z : ℂ} (hz : z ∈ droplet Q) :
+    Q z ≠ ⊤ ∧ finitePart Q z = equilibriumPotential Q z := by
+  have h : Q z = (equilibriumPotential Q z : WithTop ℝ) := hz
+  exact ⟨h ▸ WithTop.coe_ne_top, by rw [finitePart, h, WithTop.untopD_coe]⟩
+
 end IsAdmissible
+
+/-- The weight `gapWeight` is at most `1`, since `Q̂ ≤ Q`. -/
+theorem gapWeight_le_one {Q : ℂ → WithTop ℝ} (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
+    gapWeight Q t z ≤ 1 := by
+  rw [gapWeight]
+  split_ifs with h
+  · exact zero_le_one
+  obtain ⟨a, ha⟩ := WithTop.ne_top_iff_exists.1 h
+  have h1 := hQ.equilibriumPotential_le z
+  rw [← ha, WithTop.coe_le_coe] at h1
+  have h2 : finitePart Q z = a := by simp [finitePart, ← ha]
+  rw [Real.exp_le_one_iff, h2, neg_nonpos]
+  exact mul_nonneg ht (sub_nonneg.2 h1)
 
 end WeightedFekete

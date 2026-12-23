@@ -139,19 +139,6 @@ theorem expWeight_mem_weightedPoly (Q : ℂ → WithTop ℝ) {τ : ℝ} (hτ : 0
   rw [Polynomial.mem_degreeLT, Polynomial.degree_one]
   exact_mod_cast Nat.ceil_pos.2 hτ
 
-/-- The weight `gapWeight` is at most `1`, since `Q̂ ≤ Q`. -/
-theorem gapWeight_le_one (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
-    gapWeight Q t z ≤ 1 := by
-  rw [gapWeight]
-  split_ifs with h
-  · exact zero_le_one
-  obtain ⟨a, ha⟩ := WithTop.ne_top_iff_exists.1 h
-  have h1 := hQ.equilibriumPotential_le z
-  rw [← ha, WithTop.coe_le_coe] at h1
-  have h2 : finitePart Q z = a := by simp [finitePart, ← ha]
-  rw [Real.exp_le_one_iff, h2, neg_nonpos]
-  exact mul_nonneg ht (sub_nonneg.2 h1)
-
 /-- The diagonal of the kernel is bounded: `|𝐊_{nε}(z, z)| ≤ C n` (Lemma 2.10 (i)). -/
 private lemma exists_norm_corrKernel_self_le (hQ : IsAdmissible Q) (hε : 0 < ε) :
     ∃ C : ℝ, 0 < C ∧ ∀ n : ℕ, 1 ≤ n → ∀ z, ‖corrKernel Q (n * ε) z z‖ ≤ C * n := by
@@ -650,39 +637,6 @@ private lemma exp_neg_mul_min_le (b d δ : ℝ) :
     Real.exp (-(b * min d δ)) ≤ Real.exp (-(b * d)) + Real.exp (-(b * δ)) := by
   rcases min_choice d δ with h | h <;> rw [h]
   exacts [le_add_of_nonneg_right (Real.exp_pos _).le, le_add_of_nonneg_left (Real.exp_pos _).le]
-
-/-- The normalized area of a disc, as a real number. -/
-private lemma areaMeasure_real_ball (z : ℂ) {r : ℝ} (hr : 0 ≤ r) :
-    areaMeasure.real (ball z r) = r ^ 2 := by
-  have hp : (NNReal.pi : ℝ≥0∞) = ENNReal.ofReal Real.pi := by
-    rw [← NNReal.coe_real_pi, ENNReal.ofReal_coe_nnreal]
-  rw [measureReal_def, areaMeasure, smul_apply, Complex.volume_ball, smul_eq_mul, hp,
-    ← ENNReal.ofReal_pow hr, ← ENNReal.ofReal_mul (by positivity),
-    ← ENNReal.ofReal_mul (by positivity), ENNReal.toReal_ofReal (by positivity)]
-  field_simp
-
-/-- A disc has finite area. -/
-private lemma areaMeasure_ball_ne_top (z : ℂ) (r : ℝ) : areaMeasure (ball z r) ≠ ⊤ := by
-  rw [areaMeasure, smul_apply, smul_eq_mul]
-  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top measure_ball_lt_top.ne
-
-/-- `∫ e^{-b |w - z|} dA(w) = 2 / b²`. -/
-private lemma integral_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (z : ℂ) :
-    Integrable (fun w ↦ Real.exp (-(b * dist w z))) areaMeasure ∧
-      ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
-  have h : ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
-    have h1 : ∫ w : ℂ, Real.exp (-(b * dist w z)) = ∫ w : ℂ, Real.exp (-b * ‖w‖ ^ (1 : ℝ)) := by
-      rw [← integral_sub_right_eq_self (fun w : ℂ ↦ Real.exp (-b * ‖w‖ ^ (1 : ℝ))) z]
-      simp only [Real.rpow_one, dist_eq_norm, neg_mul]
-    have h2 : Real.Gamma (2 / 1 + 1) = 2 := by
-      rw [div_one, Real.Gamma_add_one two_ne_zero, Real.Gamma_two, mul_one]
-    rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity), h1,
-      Complex.integral_exp_neg_mul_rpow le_rfl hb, h2, div_one, Real.rpow_neg hb.le,
-      Real.rpow_two, smul_eq_mul]
-    field_simp
-  refine ⟨Integrable.of_integral_ne_zero ?_, h⟩
-  rw [h]
-  positivity
 
 /-- A sum of `e^{-k √n |z-a|}` over separated points `a`, compared with the integral over disjoint
 discs. -/

@@ -53,12 +53,6 @@ namespace WeightedFekete
 noncomputable def equilibriumMeasure (Q : ℂ → WithTop ℝ) : Measure ℂ :=
   (areaMeasure.restrict (droplet Q)).withDensity fun z ↦ ENNReal.ofReal (lap Q z)
 
-/-- The integral for the normalized area measure. -/
-lemma integral_areaMeasure (f : ℂ → ℝ) :
-    ∫ z, f z ∂areaMeasure = Real.pi⁻¹ * ∫ z, f z := by
-  rw [areaMeasure, integral_smul_measure,
-    ENNReal.toReal_ofReal (inv_nonneg.2 Real.pi_pos.le), smul_eq_mul]
-
 /-! ### Second derivatives -/
 
 /-- The derivative of the line `s ↦ z + s v`. -/
@@ -560,13 +554,6 @@ namespace IsAdmissible
 
 variable {Q : ℂ → WithTop ℝ}
 
-/-- On the droplet `Q` is finite and equal to `Q̂`. -/
-private lemma finitePart_eq_of_mem {z : ℂ} (h : z ∈ droplet Q) :
-    Q z ≠ ⊤ ∧ finitePart Q z = equilibriumPotential Q z := by
-  have h' : Q z = (equilibriumPotential Q z : WithTop ℝ) := h
-  refine ⟨h' ▸ WithTop.coe_ne_top, ?_⟩
-  rw [finitePart, h', WithTop.untopD_coe]
-
 /-- `Q̂ ≤ Q`, for the finite values of `Q`. -/
 lemma le_finitePart (hQ : IsAdmissible Q) {z : ℂ} (h : Q z ≠ ⊤) :
     equilibriumPotential Q z ≤ finitePart Q z := by
@@ -866,7 +853,7 @@ theorem harmonicOnNhd_equilibriumPotential (hQ : IsAdmissible Q) :
   have hWle : ∀ x, W x ≤ V x := fun x ↦ by
     have h1 := hQ.le_equilibriumPotential_of_le_on_droplet hWS hWg (c := 0) (fun y hy ↦ by
       have hy' : y ∉ closedBall z₀ r := fun h ↦ hsub h hy
-      rw [hW, piecewise_eq_of_notMem _ _ _ hy', add_zero, (finitePart_eq_of_mem hy).2]) x
+      rw [hW, piecewise_eq_of_notMem _ _ _ hy', add_zero, (finitePart_eq_of_mem_droplet hy).2]) x
     rwa [add_zero] at h1
   have heq : V =ᶠ[𝓝 z₀] v := by
     filter_upwards [ball_mem_nhds z₀ hr] with x hx
@@ -933,7 +920,7 @@ private lemma ae_ddbar_equilibriumPotential (hQ : IsAdmissible Q) :
   have hG0 : ∀ y ∈ droplet Q, fderiv ℝ q y - fderiv ℝ V y = 0 := fun y hy ↦ by
     have hmin : IsLocalMin (fun x ↦ q x - V x) y := by
       filter_upwards [hmem y hy] with x hx
-      rw [hq, hV, (finitePart_eq_of_mem hy).2, sub_self]
+      rw [hq, hV, (finitePart_eq_of_mem_droplet hy).2, sub_self]
       exact sub_nonneg.2 (le_finitePart hQ (hb x hx).1)
     have h1 := hmin.fderiv_eq_zero
     rwa [fderiv_fun_sub (hqd y hy) (hVd y)] at h1
@@ -1179,7 +1166,7 @@ private lemma exists_sphere_lt_sub (hQ : IsAdmissible Q) {r₀ c ρ : ℝ} {z₂
     linarith
   have hvx : 0 < v x := hvz₂.trans_le (hmax (subset_closure hz₂Ω))
   have hxS : x ∉ droplet Q := fun h ↦ by
-    have h1 : q x = V x := (finitePart_eq_of_mem h).2
+    have h1 : q x = V x := (finitePart_eq_of_mem_droplet h).2
     have h2 : 0 ≤ c / 2 * ‖x - z₂‖ ^ 2 := by positivity
     simp only [hv, h1, sub_self] at hvx
     linarith
@@ -1233,7 +1220,7 @@ private lemma sub_le_mul_dist_sq (hQ : IsAdmissible Q) {r₀ M : ℝ} {L : NNRea
     have hmin : IsLocalMin (fun a ↦ q a - V a) y := by
       filter_upwards [isOpen_thickening.mem_nhds
         (self_subset_thickening (show (0 : ℝ) < 4 * r₀ by positivity) _ hyS)] with a ha
-      have h0 : q y = V y := (finitePart_eq_of_mem hyS).2
+      have h0 : q y = V y := (finitePart_eq_of_mem_droplet hyS).2
       rw [h0, sub_self]
       exact sub_nonneg.2 (le_finitePart hQ (hb a ha))
     have h1 := hmin.fderiv_eq_zero
@@ -1253,7 +1240,7 @@ private lemma sub_le_mul_dist_sq (hQ : IsAdmissible Q) {r₀ M : ℝ} {L : NNRea
             rw [← add_mul]
             exact mul_le_mul_of_nonneg_left ha (add_nonneg hM L.coe_nonneg))
     (mem_closedBall_self dist_nonneg) (by rw [mem_closedBall])
-  have h4 : q y = V y := (finitePart_eq_of_mem hyS).2
+  have h4 : q y = V y := (finitePart_eq_of_mem_droplet hyS).2
   rw [h4, sub_self, sub_zero, zero_apply, sub_zero, Real.norm_eq_abs, ← dist_eq_norm x y] at h1
   rw [sq, ← mul_assoc]
   exact (le_abs_self _).trans h1

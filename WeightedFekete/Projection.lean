@@ -7,9 +7,6 @@ module
 
 public import WeightedFekete.Local
 public import AnalysisToolkit.Dbar.Approximation
-import AnalysisToolkit.Complex.Polar
-import AnalysisToolkit.Complex.Wirtinger.Basic
-import AnalysisToolkit.Complex.Wirtinger.Laplacian
 import TauCeti.Analysis.InnerProductSpace.Laplacian.Convolution
 
 /-!
@@ -22,6 +19,8 @@ with an additional weight `e^ψ` (the "well-known version of Hörmander's estima
 
 ## Implementation notes
 
+* `integral_mul_radial`, the mean value property against a radial weight, is used for the bump of
+  `WeightedFekete.DampingL2` and in `WeightedFekete.ApproxKernel`.
 * `exists_polynomial_of_integrableOn`: instead of the orthogonal expansion of `∫ |f|²` on circles,
   one coefficient is estimated by the quadratic mean on a circle (`|a_k|² s^{2k} ≤ avg |f|²`, from
   the Cauchy estimate and Cauchy–Schwarz); the rest is as in the blueprint.
@@ -43,27 +42,13 @@ namespace WeightedFekete
 private theorem sq_circleAverage_norm_le {f : ℂ → ℂ} (hf : Continuous f) (s : ℝ) :
     Real.circleAverage (fun z ↦ ‖f z‖) 0 s ^ 2 ≤
       Real.circleAverage (fun z ↦ ‖f z‖ ^ 2) 0 s := by
-  set m := Real.circleAverage (fun z ↦ ‖f z‖) 0 s with hm
-  have : Continuous fun θ ↦ ‖f (circleMap 0 s θ)‖ := by fun_prop
-  have h0 : (0 : ℝ) ≤ ∫ θ in (0 : ℝ)..2 * Real.pi, (‖f (circleMap 0 s θ)‖ - m) ^ 2 :=
-    intervalIntegral.integral_nonneg Real.two_pi_pos.le fun _ _ ↦ sq_nonneg _
-  have h1 : ∫ θ in (0 : ℝ)..2 * Real.pi, (‖f (circleMap 0 s θ)‖ - m) ^ 2 =
-      (∫ θ in (0 : ℝ)..2 * Real.pi, ‖f (circleMap 0 s θ)‖ ^ 2) -
-        2 * m * (∫ θ in (0 : ℝ)..2 * Real.pi, ‖f (circleMap 0 s θ)‖) +
-          2 * Real.pi * m ^ 2 := by
-    simp_rw [sub_sq]
-    rw [intervalIntegral.integral_add, intervalIntegral.integral_sub,
-      intervalIntegral.integral_const,
-      show (fun θ ↦ 2 * ‖f (circleMap 0 s θ)‖ * m) =
-        fun θ ↦ 2 * m * ‖f (circleMap 0 s θ)‖ from funext fun θ ↦ by ring,
-      intervalIntegral.integral_const_mul, sub_zero, smul_eq_mul]
-    all_goals exact Continuous.intervalIntegrable (by fun_prop) _ _
-  have h2 : ∫ θ in (0 : ℝ)..2 * Real.pi, ‖f (circleMap 0 s θ)‖ = 2 * Real.pi * m := by
-    rw [hm, Real.circleAverage_def, smul_eq_mul, mul_inv_cancel_left₀ Real.two_pi_pos.ne']
-  rw [Real.circleAverage_def (f := fun z ↦ ‖f z‖ ^ 2), smul_eq_mul,
-    le_inv_mul_iff₀ Real.two_pi_pos]
-  rw [h1, h2] at h0
-  nlinarith
+  have h1 : Continuous fun θ ↦ ‖f (circleMap 0 s θ)‖ := by fun_prop
+  have h2 : Continuous fun θ ↦ ‖f (circleMap 0 s θ)‖ ^ 2 := by fun_prop
+  simp only [Real.circleAverage_eq_intervalAverage]
+  exact (even_two.convexOn_pow (𝕜 := ℝ)).map_set_average_le (continuous_pow 2).continuousOn
+    isClosed_univ (by simp [Real.pi_pos]) (by simp [ENNReal.mul_eq_top])
+    (ae_of_all _ fun _ ↦ mem_univ _)
+    h1.integrableOn_uIoc h2.integrableOn_uIoc
 
 /-- The `k`-th Taylor coefficient is controlled by the quadratic mean on a circle. -/
 private theorem sq_coeff_le_circleAverage {f : ℂ → ℂ} (hf : Differentiable ℂ f) (k : ℕ) {s : ℝ}
@@ -83,13 +68,32 @@ private theorem sq_coeff_le_circleAverage {f : ℂ → ℂ} (hf : Differentiable
     (sq_circleAverage_norm_le hf.continuous s)
   rwa [mul_pow, ← pow_mul, mul_comm k] at h5
 
-private theorem continuous_circleAverage_radius {F : ℂ → ℝ} (hF : Continuous F) (c : ℂ) :
-    Continuous fun s ↦ Real.circleAverage F c s := by
-  unfold Real.circleAverage
-  have h : Continuous fun s ↦ ∫ θ in (0 : ℝ)..2 * Real.pi, F (circleMap c s θ) :=
-    intervalIntegral.continuous_parametric_intervalIntegral_of_continuous'
-      (f := fun s θ ↦ F (circleMap c s θ)) (by unfold circleMap; fun_prop) _ _
-  exact (continuous_const (y := (2 * Real.pi)⁻¹)).smul h
+/-- The integral of an entire function against a radial weight with compact support is the value
+at the centre times the mass of the weight. -/
+theorem integral_mul_radial {F : ℂ → ℂ} (hF : Differentiable ℂ F) {k : ℂ → ℝ}
+    (hk : Continuous k) (hks : HasCompactSupport k) (hrad : ∀ x y, ‖x‖ = ‖y‖ → k x = k y)
+    (z : ℂ) : ∫ w, F w * (k (w - z) : ℂ) = F z * ∫ w, (k (w - z) : ℂ) := by
+  have hks' : HasCompactSupport fun w ↦ (k (w - z) : ℂ) :=
+    (hks.comp_homeomorph (Homeomorph.subRight z)).comp_left Complex.ofReal_zero
+  have hk' : Continuous fun w ↦ (k (w - z) : ℂ) := by fun_prop
+  have h1 : Integrable fun w ↦ F w * (k (w - z) : ℂ) :=
+    (hF.continuous.mul hk').integrable_of_hasCompactSupport hks'.mul_left
+  have h2 : Integrable fun w ↦ (k (w - z) : ℂ) := hk'.integrable_of_hasCompactSupport hks'
+  have hav (G : ℂ → ℂ) (hG : Differentiable ℂ G) (r : ℝ) (hr : 0 < r) :
+      Real.circleAverage (fun w ↦ G w * (k (w - z) : ℂ)) z r = (k r : ℂ) * G z := by
+    have h3 : Real.circleAverage (fun w ↦ G w * (k (w - z) : ℂ)) z r =
+        Real.circleAverage (fun w ↦ (k r : ℂ) • G w) z r := by
+      refine Real.circleAverage_congr_sphere fun w hw ↦ ?_
+      rw [mem_sphere_iff_norm, abs_of_pos hr] at hw
+      rw [smul_eq_mul, mul_comm, hrad (w - z) r (by simp [hw, abs_of_pos hr])]
+    rw [h3, Real.circleAverage_fun_smul, hG.diffContOnCl.circleAverage, smul_eq_mul]
+  rw [integral_eq_integral_circleAverage z h1, integral_eq_integral_circleAverage z h2,
+    ← integral_const_mul]
+  refine setIntegral_congr_fun measurableSet_Ioi fun r hr ↦ ?_
+  have h4 := hav (fun _ ↦ 1) (differentiable_const 1) r hr
+  simp only [one_mul, mul_one] at h4
+  simp only [hav F hF r hr, h4, Complex.real_smul]
+  ring
 
 /-- A radial lower bound for the weight. -/
 private theorem min_mul_rpow_le {t s : ℝ} (hs : 1 ≤ s) :
@@ -170,7 +174,7 @@ private theorem coeff_eq_zero_of_integrableOn {f : ℂ → ℂ} (hf : Differenti
       ((hFc.continuousOn.integrableOn_compact (isCompact_closedBall 0 T)).mono_set
         ball_subset_closedBall)]
     have hg : Continuous fun s ↦ (2 * Real.pi * s) • Real.circleAverage F 0 s :=
-      (continuous_const.mul continuous_id).smul (continuous_circleAverage_radius hFc 0)
+      (continuous_const.mul continuous_id).smul (Real.Continuous.circleAverage (c := 0) hFc)
     rw [← intervalIntegral.integral_add_adjacent_intervals (hg.intervalIntegrable 0 R')
       (hg.intervalIntegrable R' T)]
     refine le_add_of_nonneg_of_le (intervalIntegral.integral_nonneg hR'0.le fun s hs ↦ ?_) ?_
@@ -223,17 +227,6 @@ variable {Q : ℂ → WithTop ℝ}
 
 /-! ### The weight -/
 
-private theorem posLog_le_log_one_add {x : ℝ} (hx : 0 ≤ x) : Real.posLog x ≤ Real.log (1 + x) := by
-  rw [Real.posLog_eq_log_max_one hx]
-  exact Real.log_le_log (lt_max_of_lt_left one_pos) (max_le (by linarith) (by linarith))
-
-private theorem log_one_add_le_posLog {x : ℝ} (hx : 0 ≤ x) :
-    Real.log (1 + x) ≤ Real.posLog x + Real.log 2 := by
-  rw [Real.posLog_eq_log_max_one hx, add_comm (Real.log _),
-    ← Real.log_mul two_ne_zero (lt_max_of_lt_left one_pos).ne']
-  refine Real.log_le_log (by linarith) ?_
-  linarith [le_max_left (1 : ℝ) x, le_max_right (1 : ℝ) x]
-
 /-- `log (1 + |z|²) ≤ Q + C`. -/
 private theorem exists_log_one_add_le (hQ : IsAdmissible Q) : ∃ C : ℝ, 0 ≤ C ∧
     ∀ z, Q z ≠ ⊤ → Real.log (1 + ‖z‖ ^ 2) ≤ finitePart Q z + C := by
@@ -245,14 +238,10 @@ private theorem exists_log_one_add_le (hQ : IsAdmissible Q) : ∃ C : ℝ, 0 ≤
   set m := finitePart Q x
   refine ⟨max (Real.log 2) (Real.log (1 + R' ^ 2) - m), le_max_of_le_left
     (Real.log_nonneg one_le_two), fun z hz ↦ ?_⟩
-  have hqz : Q z = (finitePart Q z : WithTop ℝ) := by
-    obtain ⟨q, hq⟩ := WithTop.ne_top_iff_exists.1 hz
-    simp [finitePart, ← hq]
+  have hqz : Q z = (finitePart Q z : WithTop ℝ) := (coe_finitePart hz).symm
   rcases le_or_gt ‖z‖ R' with h | h
   · have h1 : Q x ≤ Q z := hx (mem_closedBall_zero_iff.2 h)
-    have hqx : Q x = (m : WithTop ℝ) := by
-      obtain ⟨q, hq⟩ := WithTop.ne_top_iff_exists.1 (ne_top_of_le_ne_top hz h1)
-      simp [m, finitePart, ← hq]
+    have hqx : Q x = (m : WithTop ℝ) := (coe_finitePart (ne_top_of_le_ne_top hz h1)).symm
     rw [hqx, hqz, WithTop.coe_le_coe] at h1
     have h2 : Real.log (1 + ‖z‖ ^ 2) ≤ Real.log (1 + R' ^ 2) :=
       Real.log_le_log (by positivity) (by gcongr)
@@ -260,7 +249,7 @@ private theorem exists_log_one_add_le (hQ : IsAdmissible Q) : ∃ C : ℝ, 0 ≤
   · have hz1 : 1 ≤ ‖z‖ := (le_max_right _ _).trans h.le
     have h1 := hR (show z ∈ {x : ℂ | R ≤ ‖x‖} from (le_max_left _ _).trans h.le)
     rw [one_mul, hqz, WithTop.coe_le_coe] at h1
-    have h2 := log_one_add_le_posLog (sq_nonneg ‖z‖)
+    have h2 := Real.log_one_add_le_posLog (x := ‖z‖ ^ 2)
     rw [Real.posLog_eq_log (by rw [abs_of_nonneg (sq_nonneg _)]; exact one_le_pow₀ hz1)] at h2
     linarith [le_max_left (Real.log 2) (Real.log (1 + R' ^ 2) - m)]
 
@@ -274,7 +263,7 @@ private theorem subharmonicOn_of_isSubharmonic {u : ℂ → ℝ} (hu : IsSubharm
       ball_subset_closedBall
   have hg : ∀ f : ℂ → ℝ, Continuous f →
       Continuous fun s ↦ (2 * Real.pi * s) • Real.circleAverage f x s := fun f hf ↦
-    (continuous_const.mul continuous_id).smul (continuous_circleAverage_radius hf x)
+    (continuous_const.mul continuous_id).smul (Real.Continuous.circleAverage (c := x) hf)
   have h : ∫ _ in ball x r, u x ≤ ∫ y in ball x r, u y := by
     rw [setIntegral_ball_eq_intervalIntegral_circleAverage x hr.le (hint _ continuous_const),
       setIntegral_ball_eq_intervalIntegral_circleAverage x hr.le (hint u hc)]
@@ -289,23 +278,6 @@ private theorem subharmonicOn_of_isSubharmonic {u : ℂ → ℝ} (hu : IsSubharm
   rw [setAverage_eq, le_inv_smul_iff_of_pos hv]
   exact h
 
-/-- The regularization of a function bounded on the disc of radius `s` is bounded. -/
-private theorem mollify_le_of_le {u : ℂ → ℝ} (hu : Continuous u) {s M : ℝ} (hs : 0 < s) {z : ℂ}
-    (h : ∀ w ∈ ball z s, u w ≤ M) : mollify s u z ≤ M := by
-  have hk : Integrable fun w ↦ mollifierKernel s (w - z) :=
-    ((contDiff_mollifierKernel s).continuous.integrable_of_hasCompactSupport
-      (hasCompactSupport_mollifierKernel hs)).comp_sub_right z
-  have e : ∫ w, mollifierKernel s (w - z) * M = M := by
-    rw [integral_mul_const, integral_mollifierKernel_sub hs, one_mul]
-  rw [mollify, ← e]
-  refine integral_mono (integrable_mollifierKernel_mul (r := s) hs le_rfl
-    (hu.continuousOn.integrableOn_compact (isCompact_closedBall _ _))) (hk.mul_const _)
-    fun w ↦ ?_
-  by_cases hw : w ∈ ball z s
-  · exact mul_le_mul_of_nonneg_left (h w hw) (mollifierKernel_nonneg hs _)
-  · rw [mem_ball, dist_eq_norm, not_lt] at hw
-    simp [mollifierKernel_eq_zero hs hw]
-
 /-- A lower bound of the Laplacian passes to the regularization. -/
 private theorem le_ddbar_mollify {G H : ℂ → ℝ} (hH : ContDiff ℝ 2 H) (hHc : HasCompactSupport H)
     {z₀ z : ℂ} {r s c : ℝ} (hs : 0 < s) (hGH : EqOn G H (ball z₀ r)) (hz : dist z z₀ + s < r)
@@ -313,8 +285,8 @@ private theorem le_ddbar_mollify {G H : ℂ → ℝ} (hH : ContDiff ℝ 2 H) (hH
   set k := mollifierKernel s with hk
   have hkc : Continuous k := (contDiff_mollifierKernel s).continuous
   have hks : HasCompactSupport k := hasCompactSupport_mollifierKernel hs
-  have hsym (a b : ℂ) : k (a - b) = k (b - a) := by
-    simp only [hk, mollifierKernel, averagingKernel, radialKernel, norm_sub_rev]
+  have hsym (a b : ℂ) : k (a - b) = k (b - a) :=
+    mollifierKernel_eq_of_norm_eq s (norm_sub_rev a b)
   have hnear (z' h : ℂ) (hz' : dist z' z₀ + s < r) (hh : k h ≠ 0) : z' - h ∈ ball z₀ r := by
     have h1 : ‖h‖ < s := not_le.1 fun h' ↦ hh (mollifierKernel_eq_zero hs h')
     have h2 : dist (z' - h) z' = ‖h‖ := by simp
@@ -367,6 +339,7 @@ private theorem ddbar_log_one_add (z : ℂ) :
   field_simp
   ring
 
+/-- `log (1 + |w|²)` is of class `C²`. -/
 private theorem contDiff_log_one_add : ContDiff ℝ 2 fun w : ℂ ↦ Real.log (1 + ‖w‖ ^ 2) :=
   (contDiff_const.add (contDiff_norm_sq ℝ)).log fun w ↦ by positivity
 
@@ -453,6 +426,7 @@ private theorem exists_contDiff_extension {V : ℂ → ℝ} {z₀ : ℂ} {δ : �
     simp only
     rw [χ.one_of_mem_closedBall (ball_subset_closedBall hz), one_mul]
 
+/-- The glued potential is at most `Q + 9 / t`. -/
 private theorem glued_le {Q : ℂ → WithTop ℝ} (hQ : IsAdmissible Q) {V G : ℂ → ℝ} {z₀ : ℂ}
     {δ b t : ℝ} (ht : 0 < t) (hb : 0 ≤ b) (hS : closedBall z₀ δ ⊆ droplet Q)
     (hV : ∀ z, V z = finitePart Q z + 81 / 10 / t - b * ‖z - z₀‖ ^ 2)
@@ -473,6 +447,7 @@ private theorem glued_le {Q : ℂ → WithTop ℝ} (hQ : IsAdmissible Q) {V G : 
     exact (hQ.equilibriumPotential_le z).trans
       (le_add_of_nonneg_right (by exact_mod_cast h9))
 
+/-- The glued potential has logarithmic growth. -/
 private theorem glued_le_posLog {Qh V q G : ℂ → ℝ} {z₀ : ℂ} {δ b t M : ℝ} (ht : 1 ≤ t)
     (hb : 0 ≤ b) (hV : ∀ z, V z = q z + 81 / 10 / t - b * ‖z - z₀‖ ^ 2)
     (hq : ∀ z ∈ closedBall z₀ δ, q z + 9 ≤ M) (hQh : ∀ z, Qh z ≤ Real.posLog (‖z‖ ^ 2) + M)
@@ -505,12 +480,12 @@ private theorem exists_glued (hQ : IsAdmissible Q) : ∃ A c M : ℝ, 0 < A ∧ 
     lt_max_of_lt_left (by linarith), fun t ht z₀ δ hδ hS hA ↦ ?_⟩
   have ht0 : 0 < t := one_pos.trans_le ht
   have htδ : 0 < t * δ ^ 2 := by positivity
-  set U := thickening (4 * r₀) (droplet Q) with hUdef
+  set U := thickening (4 * r₀) (droplet Q)
   have hU : IsOpen U := isOpen_thickening
   have hSU : closedBall z₀ δ ⊆ U :=
     hS.trans (self_subset_thickening (by positivity) _)
   set q := finitePart Q with hqdef
-  set Qh := equilibriumPotential Q with hQhdef
+  set Qh := equilibriumPotential Q
   set b : ℝ := 10 / (t * δ ^ 2) with hbdef
   have hbc : b ≤ c₀ / 2 := by
     rw [hbdef, div_le_iff₀ htδ]
@@ -569,7 +544,6 @@ private theorem exists_glued (hQ : IsAdmissible Q) : ∃ A c M : ℝ, 0 < A ∧ 
     have h1 := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hz.le 2)
       (show 0 ≤ b by positivity)
     rw [hbsq z] at h1
-    have : 10 * (9 / 10) ^ 2 / t = 81 / 10 / t := by norm_num
     rw [(hdrop z hz').2]
     simp only [hVdef]
     linarith
@@ -610,7 +584,7 @@ theorem exists_weight (hQ : IsAdmissible Q) : ∃ A c C : ℝ, 0 < A ∧ 0 < c �
   obtain ⟨s, hsQ, hs0, hs1⟩ := (hev.and (Ioo_mem_nhdsGT
     (show (0 : ℝ) < min (δ / 10) 1 from lt_min (by positivity) one_pos))).exists
   have hsδ : s < δ / 10 := hs1.trans_le (min_le_left _ _)
-  have hs_1 : s ≤ 1 := hs1.le.trans (min_le_right _ _)
+  have hs1' : s ≤ 1 := hs1.le.trans (min_le_right _ _)
   set Gs := mollify s G
   have hGsC : ContDiff ℝ 2 Gs := (hG.contDiff_mollify hs0).of_le (WithTop.coe_le_coe.2 le_top)
   have hGsd : ∀ z, 0 ≤ ddbar Gs z := (hG.mollify hs0).ddbar_nonneg hGsC
@@ -631,10 +605,7 @@ theorem exists_weight (hQ : IsAdmissible Q) : ∃ A c C : ℝ, 0 < A ∧ 0 < c �
     exact add_pos_of_nonneg_of_pos (mul_nonneg htm (hGsd z)) (by positivity)
   · have h1 : Gs z ≤ finitePart Q z + (9 / t + 1 / t) := by
       have h := hsQ z
-      have e : Q z = (finitePart Q z : WithTop ℝ) := by
-        obtain ⟨q, hq⟩ := WithTop.ne_top_iff_exists.1 hz
-        simp [finitePart, ← hq]
-      rwa [e, ← WithTop.coe_add, WithTop.coe_le_coe] at h
+      rwa [← coe_finitePart hz, ← WithTop.coe_add, WithTop.coe_le_coe] at h
     have h2 := mul_le_mul_of_nonneg_left h1 htm
     have h3 : (t - 1 / 2) * (9 / t + 1 / t) ≤ 10 := by
       rw [← add_div, mul_div_assoc', div_le_iff₀ ht0]
@@ -649,7 +620,7 @@ theorem exists_weight (hQ : IsAdmissible Q) : ∃ A c C : ℝ, 0 < A ∧ 0 < c �
     linarith [(abs_le.1 hb).2, hL0 z, abs_nonneg C₂]
   · have h1 := mul_le_mul_of_nonneg_left ((hQG w).trans (hGGs w)) htm
     have h2 : equilibriumPotential Q w ≤ L w + C₂ :=
-      (hC₂ w).trans (add_le_add (posLog_le_log_one_add (sq_nonneg _)) le_rfl)
+      (hC₂ w).trans (add_le_add (Real.posLog_le_log_one_add (sq_nonneg _)) le_rfl)
     simp only [hφ]
     linarith
   · have h1 : c ≤ ddbar Gs z := by
@@ -663,22 +634,13 @@ theorem exists_weight (hQ : IsAdmissible Q) : ∃ A c C : ℝ, 0 < A ∧ 0 < c �
     linarith
   · refine ⟨(t - 1 / 2) * (Real.log 4 + M) + Real.log 2, fun z ↦ ?_⟩
     have h1 : Gs z ≤ Real.posLog (‖z‖ ^ 2) + (Real.log 4 + M) := by
-      refine mollify_le_of_le hGc hs0 fun y hy ↦ (hGlog y).trans ?_
-      have h : Real.posLog (‖y‖ ^ 2) ≤ Real.log 4 + Real.posLog (‖z‖ ^ 2) := by
-        have hy' : ‖y‖ ≤ ‖z‖ + 1 := by
-          rw [mem_ball, dist_eq_norm] at hy
-          linarith [norm_le_norm_add_norm_sub' y z]
-        have h2 : ‖y‖ ^ 2 ≤ 4 * max 1 (‖z‖ ^ 2) := by
-          have := pow_le_pow_left₀ (norm_nonneg _) hy' 2
-          nlinarith [le_max_left 1 (‖z‖ ^ 2), le_max_right 1 (‖z‖ ^ 2),
-            sq_nonneg (‖z‖ - 1)]
-        rw [Real.posLog_eq_log_max_one (sq_nonneg _), Real.posLog_eq_log_max_one (sq_nonneg _),
-          ← Real.log_mul (by norm_num) (lt_max_of_lt_left one_pos).ne']
-        exact Real.log_le_log (lt_max_of_lt_left one_pos)
-          (max_le (by linarith [le_max_left 1 (‖z‖ ^ 2)]) h2)
-      linarith
+      refine mollify_le_of_forall hs0
+        (hGc.continuousOn.integrableOn_compact (isCompact_closedBall _ _))
+        fun y hy ↦ (hGlog y).trans ?_
+      rw [mem_ball, dist_eq_norm] at hy
+      linarith [posLog_norm_sq_le (hy.le.trans hs1')]
     have h2 := mul_le_mul_of_nonneg_left h1 htm
-    have h3 : L z ≤ Real.posLog (‖z‖ ^ 2) + Real.log 2 := log_one_add_le_posLog (sq_nonneg _)
+    have h3 : L z ≤ Real.posLog (‖z‖ ^ 2) + Real.log 2 := Real.log_one_add_le_posLog
     simp only [hφ]
     linarith [Real.log_nonneg (one_le_two (α := ℝ))]
 
@@ -728,7 +690,7 @@ private theorem exists_polynomial_of_integrable_sub {t m C' R : ℝ} (ht : 0 ≤
     have hw : (1 + ‖z‖ ^ 2) ^ (-t - 1) ≤
         Real.exp (C' + m) * Real.exp (-(φ z + ψ z)) := by
       have h1 : (0 : ℝ) < 1 + ‖z‖ ^ 2 := by positivity
-      have h2 := mul_le_mul_of_nonneg_left (posLog_le_log_one_add (sq_nonneg ‖z‖)) ht
+      have h2 := mul_le_mul_of_nonneg_left (Real.posLog_le_log_one_add (sq_nonneg ‖z‖)) ht
       have h3 : 0 ≤ Real.log (1 + ‖z‖ ^ 2) :=
         Real.log_nonneg (le_add_of_nonneg_right (sq_nonneg _))
       rw [Real.rpow_def_of_pos h1, ← Real.exp_add, Real.exp_le_exp, hψm z hz]
@@ -779,7 +741,6 @@ private theorem exists_polynomial_hormander {t c κ m C' R : ℝ} {D : Set ℂ} 
   have hKc : Continuous K := by
     have h1 := continuous_dbar hg
     have h2 := continuous_dbar (hψ'.of_le one_le_two)
-    have := hvC.continuous
     have h4 := hψ.continuous
     have h5 := hφ.continuous
     fun_prop
@@ -855,15 +816,13 @@ private theorem exists_polynomial_hormander {t c κ m C' R : ℝ} {D : Set ℂ} 
   simp only [← hHr]
   exact ⟨hNi, hNle⟩
 
-private theorem expWeight_nonneg' (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) : 0 ≤ expWeight Q t z := by
-  unfold expWeight; split_ifs <;> positivity
-
 /-- `|a e^{-tQ/2}|² = |a|² e^{-tQ}`. -/
 private theorem norm_mul_expWeight_sq (Q : ℂ → WithTop ℝ) (t : ℝ) (a : ℂ) (z : ℂ) :
     ‖a * (expWeight Q (t / 2) z : ℂ)‖ ^ 2 = ‖a‖ ^ 2 * expWeight Q t z := by
-  rw [norm_mul, mul_pow, Complex.norm_of_nonneg (expWeight_nonneg' _ _ _),
+  rw [norm_mul, mul_pow, Complex.norm_of_nonneg (expWeight_nonneg _ _ _),
     sq (expWeight Q _ _), expWeight_mul, add_halves]
 
+/-- The factors `e^{-sQ}` are continuous on a neighbourhood of the droplet. -/
 private theorem continuousOn_expWeight (hQ : IsAdmissible Q) :
     ∃ U : Set ℂ, IsOpen U ∧ droplet Q ⊆ U ∧ (∀ z ∈ U, Q z ≠ ⊤) ∧
       ∀ s : ℝ, ContinuousOn (expWeight Q s) U := by
@@ -901,6 +860,7 @@ private theorem memLp_volume_of_areaMeasure {F : ℂ → ℂ} (hF : MemLp F 2 ar
   have h := hF.smul_measure (c := (ENNReal.ofReal Real.pi⁻¹)⁻¹) (ENNReal.inv_ne_top.2 hπ)
   rwa [areaMeasure, smul_smul, ENNReal.inv_mul_cancel hπ ENNReal.ofReal_ne_top, one_smul] at h
 
+/-- Orthogonality for `dA` is orthogonality for the Lebesgue measure. -/
 private theorem integral_eq_zero_of_ip_areaMeasure {f g : ℂ → ℂ} (h : ip areaMeasure f g = 0) :
     ∫ z, f z * conj (g z) = 0 := by
   rw [ip, areaMeasure, integral_smul_measure, smul_eq_zero] at h
@@ -908,6 +868,7 @@ private theorem integral_eq_zero_of_ip_areaMeasure {f g : ℂ → ℂ} (h : ip a
   rw [ENNReal.toReal_ofReal (by positivity)]
   positivity
 
+/-- `|∂̄g|² e^{ψ - tQ}` is integrable if `g` has compact support where the weight is continuous. -/
 private theorem integrable_norm_dbar_sq {g : ℂ → ℂ} (hg : ContDiff ℝ 1 g) {D : Set ℂ}
     (hD : IsCompact D) (hgD : tsupport g ⊆ D) {W ψ : ℂ → ℝ} (hW : ContinuousOn W D)
     (hψ : Continuous ψ) : Integrable fun z ↦ ‖dbar g z‖ ^ 2 * W z * Real.exp (ψ z) := by
@@ -1019,7 +980,7 @@ private theorem integral_le_of_orthogonal {v r E : ℂ → ℂ} {ψ φ W : ℂ �
     _ = _ := by ring
 
 /-- The absorption of the term with `|v|²`. -/
-private theorem absorb {C c κ t X Y N K : ℝ} (hc : 0 < c) (ht : 0 < t) (hX : 0 ≤ X)
+private theorem le_of_absorption {C c κ t X Y N K : ℝ} (hc : 0 < c) (ht : 0 < t) (hX : 0 ≤ X)
     (hκ : κ ≤ c * Real.exp (-(2 * C)) / 8) (hXN : X ≤ Real.exp C * N)
     (hNK : N ≤ 2 / (c * t) * K) (hKY : K ≤ 2 * Real.exp C * (Y + κ * t * X)) :
     X ≤ 8 * Real.exp (2 * C) / c / t * Y := by
@@ -1070,7 +1031,7 @@ theorem exists_projection_estimate (hQ : IsAdmissible Q) : ∃ A κ C : ℝ, 0 <
   have hD : IsCompact D := isCompact_closedBall _ _
   have hDS : D ⊆ droplet Q := (closedBall_subset_closedBall (by linarith)).trans hS
   set W := expWeight Q t with hWdef
-  have hW0 : ∀ z, 0 ≤ W z := expWeight_nonneg' Q t
+  have hW0 : ∀ z, 0 ≤ W z := expWeight_nonneg Q t
   set E : ℂ → ℂ := fun z ↦ (expWeight Q (t / 2) z : ℂ) with hE
   have hEW (a : ℂ) (z : ℂ) : ‖a * E z‖ ^ 2 = ‖a‖ ^ 2 * W z := norm_mul_expWeight_sq Q t a z
   -- the function `f` and its projection
@@ -1135,7 +1096,7 @@ theorem exists_projection_estimate (hQ : IsAdmissible Q) : ∃ A κ C : ℝ, 0 <
   have hX0 : 0 ≤ X := integral_nonneg fun z ↦
     mul_nonneg (mul_nonneg (sq_nonneg _) (hW0 _)) (Real.exp_nonneg _)
   have hmain : X ≤ 8 * Real.exp (2 * C) / c / t * Y :=
-    absorb hc ht0 hX0 (min_le_right _ _) hXN hNle hKY
+    le_of_absorption hc ht0 hX0 (min_le_right _ _) hXN hNle hKY
   have eX (z : ℂ) : ‖f z - P z‖ ^ 2 * Real.exp (ψ z) = ‖v z‖ ^ 2 * W z * Real.exp (ψ z) := by
     rw [hfP, hEW]
   change Integrable (fun z ↦ ‖f z - P z‖ ^ 2 * Real.exp (ψ z)) areaMeasure ∧

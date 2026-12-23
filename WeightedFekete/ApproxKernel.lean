@@ -6,10 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import WeightedFekete.Projection
-import AnalysisToolkit.Complex.Polar
-import AnalysisToolkit.Complex.Wirtinger.Basic
-import Mathlib.Analysis.SpecialFunctions.Gaussian.FourierTransform
-import Mathlib.Analysis.SpecialFunctions.SmoothTransition
 
 /-!
 # The approximate kernel
@@ -54,56 +50,29 @@ variable {Q : ℂ → WithTop ℝ}
 
 /-! ### Gaussian integrals and mean values against radial weights -/
 
-private theorem integral_areaMeasure {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
-    (f : ℂ → E) : ∫ z, f z ∂areaMeasure = Real.pi⁻¹ • ∫ z, f z := by
-  rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity)]
-
+/-- A continuous function with compact support is square integrable for `dA`. -/
 private theorem memLp_areaMeasure {f : ℂ → ℂ} (hf : Continuous f) (hs : HasCompactSupport f) :
     MemLp f 2 areaMeasure :=
   (hf.memLp_of_hasCompactSupport hs).smul_measure ENNReal.ofReal_ne_top
 
+/-- A function integrable for the Lebesgue measure is integrable for `dA`. -/
 private theorem integrable_areaMeasure {E : Type*} [NormedAddCommGroup E] {f : ℂ → E}
     (hf : Integrable f) : Integrable f areaMeasure :=
   hf.smul_measure ENNReal.ofReal_ne_top
 
-private theorem integral_gaussian (z : ℂ) {a : ℝ} (ha : 0 < a) :
+/-- The integral of a Gaussian for `dA`. -/
+private theorem integral_gaussian_areaMeasure (z : ℂ) {a : ℝ} (ha : 0 < a) :
     ∫ w, Real.exp (-(a * ‖w - z‖ ^ 2)) ∂areaMeasure = a⁻¹ := by
-  rw [integral_areaMeasure, integral_sub_right_eq_self fun w : ℂ ↦ Real.exp (-(a * ‖w‖ ^ 2))]
+  rw [integral_areaMeasure_eq, integral_sub_right_eq_self fun w : ℂ ↦ Real.exp (-(a * ‖w‖ ^ 2))]
   simp_rw [← neg_mul]
   rw [GaussianFourier.integral_rexp_neg_mul_sq_norm ha, Complex.finrank_real_complex]
   rw [show ((2 : ℕ) : ℝ) / 2 = 1 by norm_num, Real.rpow_one, smul_eq_mul]
   field_simp
 
-private theorem integrable_gaussian (z : ℂ) {a : ℝ} (ha : 0 < a) :
+/-- A Gaussian is integrable for `dA`. -/
+private theorem integrable_gaussian_areaMeasure (z : ℂ) {a : ℝ} (ha : 0 < a) :
     Integrable (fun w ↦ Real.exp (-(a * ‖w - z‖ ^ 2))) areaMeasure :=
-  .of_integral_ne_zero (by rw [integral_gaussian z ha]; positivity)
-
-/-- The mean value property of an entire function against a radial weight. -/
-private theorem integral_mul_radial {u : ℂ → ℂ} (hu : Differentiable ℂ u) (z : ℂ) {w : ℝ → ℝ}
-    (hw : Continuous w) {R : ℝ} (hR : ∀ s, R < |s| → w s = 0) :
-    ∫ x, u x * (w ‖x - z‖ : ℂ) = u z * ∫ x, (w ‖x - z‖ : ℂ) := by
-  have hsupp : HasCompactSupport fun x : ℂ ↦ (w ‖x - z‖ : ℂ) := by
-    refine HasCompactSupport.intro (isCompact_closedBall z R) fun x hx ↦ ?_
-    rw [mem_closedBall, dist_eq_norm, not_le] at hx
-    rw [hR _ (by rwa [abs_norm]), Complex.ofReal_zero]
-  have hc : Continuous fun x : ℂ ↦ (w ‖x - z‖ : ℂ) := by fun_prop
-  have h1 : Integrable fun x : ℂ ↦ (w ‖x - z‖ : ℂ) := hc.integrable_of_hasCompactSupport hsupp
-  have h2 : Integrable fun x : ℂ ↦ u x * (w ‖x - z‖ : ℂ) :=
-    (hu.continuous.mul hc).integrable_of_hasCompactSupport hsupp.mul_left
-  rw [integral_eq_integral_circleAverage z h2, integral_eq_integral_circleAverage z h1,
-    ← integral_const_mul]
-  refine setIntegral_congr_fun measurableSet_Ioi fun s _ ↦ ?_
-  have hsphere : ∀ x ∈ sphere z |s|, ‖x - z‖ = |s| := fun x hx ↦ by
-    rwa [mem_sphere, dist_eq_norm] at hx
-  have e1 : Real.circleAverage (fun x ↦ u x * (w ‖x - z‖ : ℂ)) z s = (w |s| : ℂ) * u z := by
-    rw [Real.circleAverage_congr_sphere (f₂ := fun x ↦ (w |s| : ℂ) • u x) fun x hx ↦ by
-      simp only [hsphere x hx, smul_eq_mul, mul_comm], Real.circleAverage_fun_smul,
-      DiffContOnCl.circleAverage hu.diffContOnCl, smul_eq_mul]
-  have e2 : Real.circleAverage (fun x ↦ (w ‖x - z‖ : ℂ)) z s = (w |s| : ℂ) := by
-    rw [Real.circleAverage_congr_sphere (f₂ := fun _ ↦ (w |s| : ℂ)) fun x hx ↦ by
-      simp only [hsphere x hx], Real.circleAverage_const]
-  simp only [e1, e2, Complex.real_smul]
-  ring
+  .of_integral_ne_zero (by rw [integral_gaussian_areaMeasure z ha]; positivity)
 
 /-! ### The radial cut-off -/
 
@@ -111,18 +80,21 @@ private theorem integral_mul_radial {u : ℂ → ℂ} (hu : Differentiable ℂ u
 private noncomputable def cutProfile (δ s : ℝ) : ℝ :=
   Real.smoothTransition ((49 / 25 - s ^ 2 / δ ^ 2) / (49 / 25 - 25 / 16))
 
+/-- The profile is `1` for `s ≤ 5δ/4`. -/
 private theorem cutProfile_of_le {δ s : ℝ} (hδ : 0 < δ) (hs : 0 ≤ s) (h : s ≤ 5 / 4 * δ) :
     cutProfile δ s = 1 := by
   refine Real.smoothTransition.one_of_one_le ?_
   have : s ^ 2 / δ ^ 2 ≤ 25 / 16 := by rw [div_le_iff₀ (by positivity)]; nlinarith
   rw [le_div_iff₀ (by norm_num)]; linarith
 
+/-- The profile vanishes for `s ≥ 7δ/5`. -/
 private theorem cutProfile_of_ge {δ s : ℝ} (hδ : 0 < δ) (h : 7 / 5 * δ ≤ s) :
     cutProfile δ s = 0 := by
   refine Real.smoothTransition.zero_of_nonpos ?_
   have : 49 / 25 ≤ s ^ 2 / δ ^ 2 := by rw [le_div_iff₀ (by positivity)]; nlinarith
   exact div_nonpos_of_nonpos_of_nonneg (by linarith) (by norm_num)
 
+/-- The derivative of `Real.smoothTransition` is bounded. -/
 private theorem exists_abs_deriv_smoothTransition_le :
     ∃ M : ℝ, 0 ≤ M ∧ ∀ x, |deriv Real.smoothTransition x| ≤ M := by
   have h1 : ContDiff ℝ 1 Real.smoothTransition := Real.smoothTransition.contDiff
@@ -143,6 +115,7 @@ private theorem exists_abs_deriv_smoothTransition_le :
   · exact (hM x hx).trans (le_max_left _ _)
   · simp [hz x hx]
 
+/-- The cut-off is of class `C¹`. -/
 private theorem contDiff_cutoff (z : ℂ) (δ : ℝ) :
     ContDiff ℝ 1 fun x : ℂ ↦ (cutProfile δ ‖x - z‖ : ℂ) := by
   refine Complex.ofRealCLM.contDiff.comp (Real.smoothTransition.contDiff.comp ?_)
@@ -198,10 +171,6 @@ private theorem exists_norm_dbar_cutoff_le : ∃ M : ℝ, 0 ≤ M ∧ ∀ (z : �
 
 /-! ### The approximate kernel -/
 
-private theorem differentiable_holPart (Q : ℂ → WithTop ℝ) (z : ℂ) :
-    Differentiable ℂ (holPart Q z) := by
-  unfold holPart; fun_prop
-
 /-- The conjugate of the approximate kernel is holomorphic times `e^{-tQ(w)/2}`. -/
 private theorem conj_approxKernel (Q : ℂ → WithTop ℝ) (t : ℝ) (z w : ℂ) :
     conj (approxKernel Q t z w) = t * lap Q z *
@@ -214,14 +183,6 @@ private theorem conj_approxKernel (Q : ℂ → WithTop ℝ) (t : ℝ) (z w : ℂ
   congr 2
   push_cast
   ring
-
-private theorem expWeight_of_ne_top {w : ℂ} (hw : Q w ≠ ⊤) (s : ℝ) :
-    expWeight Q s w = Real.exp (-(s * finitePart Q w)) := ite_eq_right hw
-
-private theorem mem_weightedPoly_iff {t : ℝ} {f : ℂ → ℂ} :
-    f ∈ weightedPoly Q t ↔ ∃ p ∈ Polynomial.degreeLT ℂ ⌈t⌉₊,
-      (fun w ↦ p.eval w * (expWeight Q (t / 2) w : ℂ)) = f :=
-  Submodule.mem_map
 
 /-- Cauchy–Schwarz against a Gaussian. -/
 private theorem integral_norm_mul_gaussian_le {f : ℂ → ℂ} (hf : MemLp f 2 areaMeasure) (z : ℂ)
@@ -236,13 +197,13 @@ private theorem integral_norm_mul_gaussian_le {f : ℂ → ℂ} (hf : MemLp f 2 
     congr 1; push_cast; ring
   have hgm : MemLp g 2 areaMeasure := by
     refine (memLp_two_iff_integrable_sq (Continuous.aestronglyMeasurable (by fun_prop))).2 ?_
-    rw [hg2]; exact integrable_gaussian z hT
+    rw [hg2]; exact integrable_gaussian_areaMeasure z hT
   refine ⟨hf.norm.integrable_mul hgm, ?_⟩
   have h := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := areaMeasure) Real.HolderConjugate.two_two
     (f := fun x ↦ ‖f x‖) (g := g) (.of_forall fun x ↦ norm_nonneg _)
     (.of_forall fun x ↦ (Real.exp_pos _).le) (by simpa using hf.norm) (by simpa using hgm)
   simp only [Real.rpow_two] at h
-  rwa [← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow, hg2, integral_gaussian z hT] at h
+  rwa [← Real.sqrt_eq_rpow, ← Real.sqrt_eq_rpow, hg2, integral_gaussian_areaMeasure z hT] at h
 
 /-- The Gaussian cut off at radius `5δ/4` has almost mass one. -/
 private theorem exists_integral_cutoff_gaussian (z : ℂ) {δ T : ℝ} (hδ : 0 < δ) (hT : 0 < T) :
@@ -252,7 +213,7 @@ private theorem exists_integral_cutoff_gaussian (z : ℂ) {δ T : ℝ} (hδ : 0 
   set χ : ℂ → ℝ := fun x ↦ cutProfile δ ‖x - z‖ with hχ
   have h01 : ∀ x, 0 ≤ χ x ∧ χ x ≤ 1 := fun x ↦
     ⟨Real.smoothTransition.nonneg _, Real.smoothTransition.le_one _⟩
-  have hei : Integrable e areaMeasure := integrable_gaussian z hT
+  have hei : Integrable e areaMeasure := integrable_gaussian_areaMeasure z hT
   have hχc : Continuous χ :=
     Complex.continuous_re.comp (contDiff_cutoff z δ).continuous
   have hχe : Integrable (fun x ↦ χ x * e x) areaMeasure :=
@@ -277,12 +238,12 @@ private theorem exists_integral_cutoff_gaussian (z : ℂ) {δ T : ℝ} (hδ : 0 
         rw [← Real.exp_add]
         refine Real.exp_le_exp.2 ?_
         nlinarith
-    have h := integral_mono hsub ((integrable_gaussian z hT2).const_mul _) hle
-    rw [integral_const_mul, integral_gaussian z hT2] at h
+    have h := integral_mono hsub ((integrable_gaussian_areaMeasure z hT2).const_mul _) hle
+    rw [integral_const_mul, integral_gaussian_areaMeasure z hT2] at h
     refine (mul_le_mul_of_nonneg_left h hT.le).trans (le_of_eq ?_)
     field_simp
   · simp_rw [sub_mul, one_mul]
-    rw [integral_sub hei hχe, integral_gaussian z hT, mul_sub, mul_inv_cancel₀ hT.ne']
+    rw [integral_sub hei hχe, integral_gaussian_areaMeasure z hT, mul_sub, mul_inv_cancel₀ hT.ne']
     ring
 
 /-! ### Step 1: testing against the cut-off of the approximate kernel -/
@@ -291,6 +252,7 @@ private theorem exists_integral_cutoff_gaussian (z : ℂ) {δ T : ℝ} (hδ : 0 
 private noncomputable def taylorRem (Q : ℂ → WithTop ℝ) (z x : ℂ) : ℝ :=
   finitePart Q x - finitePart Q z - 2 * (holPart Q z x).re - lap Q z * ‖x - z‖ ^ 2
 
+/-- `t` times the Taylor remainder is `O(tδ³)` on the support of the cut-off. -/
 private theorem abs_mul_taylorRem_le {t K δ : ℝ} {z x : ℂ} (ht : 0 ≤ t) (hK : 0 ≤ K)
     (hδ : 0 ≤ δ) (hx : ‖x - z‖ ≤ 7 / 5 * δ) (hR : |taylorRem Q z x| ≤ K * ‖x - z‖ ^ 3) :
     |t * taylorRem Q z x| ≤ 3 * K * (t * δ ^ 3) := by
@@ -309,6 +271,7 @@ private noncomputable def mainTerm (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ)
     (p.eval x * Complex.exp (-(t * holPart Q z x)) *
       ((cutProfile δ ‖x - z‖ * Real.exp (-(t * lap Q z * ‖x - z‖ ^ 2)) : ℝ) : ℂ))
 
+/-- `f conj k` is the main term times the exponential of the Taylor remainder. -/
 private theorem mul_conj_eq_mainTerm {t δ : ℝ} {z x : ℂ} (hx : Q x ≠ ⊤) (p : Polynomial ℂ) :
     p.eval x * (expWeight Q (t / 2) x : ℂ) * conj (cutProfile δ ‖x - z‖ * (t * lap Q z *
         Complex.exp (t * finitePart Q z / 2 + t * holPart Q z x)) *
@@ -332,6 +295,7 @@ private theorem mul_conj_eq_mainTerm {t δ : ℝ} {z x : ℂ} (hx : Q x ≠ ⊤)
   push_cast at hexp ⊢
   linear_combination (p.eval x * (cutProfile δ ‖x - z‖ : ℂ) * ((t : ℂ) * lap Q z)) * hexp
 
+/-- The modulus of the main term. -/
 private theorem norm_mainTerm_le {t δ : ℝ} {z x : ℂ} (hx : Q x ≠ ⊤) (hT : 0 ≤ t * lap Q z)
     (p : Polynomial ℂ) :
     ‖mainTerm Q t z δ p x‖ ≤ t * lap Q z * (‖p.eval x * (expWeight Q (t / 2) x : ℂ)‖ *
@@ -362,6 +326,7 @@ private theorem norm_mainTerm_le {t δ : ℝ} {z x : ℂ} (hx : Q x ≠ ⊤) (hT
   rw [heq]
   exact mul_le_of_le_one_left (by positivity) hw2
 
+/-- `‖e^{-x} - 1‖ ≤ |x| e^{|x|}` for real `x`. -/
 private theorem norm_cexp_neg_sub_one_le (x : ℝ) :
     ‖Complex.exp (-(x : ℂ)) - 1‖ ≤ |x| * Real.exp |x| := by
   have := Complex.norm_exp_sub_sum_le_norm_mul_exp (-(x : ℂ)) 1
@@ -409,9 +374,11 @@ private theorem exists_integral_mainTerm {t δ : ℝ} {z : ℂ} (ht : 0 < t) (h�
   have hwc : Continuous w := by
     refine Continuous.mul ?_ (by fun_prop)
     exact Real.smoothTransition.continuous.comp (by fun_prop)
-  have hw0 : ∀ s, 7 / 5 * δ < |s| → w s = 0 := fun s hs ↦ by
-    have : cutProfile δ s = cutProfile δ |s| := by simp only [cutProfile, sq_abs]
-    simp [hw, this, cutProfile_of_ge hδ hs.le]
+  have hw0 (x : ℂ) (hx : x ∉ closedBall (0 : ℂ) (7 / 5 * δ)) : w ‖x‖ = 0 := by
+    rw [mem_closedBall_zero_iff, not_le] at hx
+    simp [hw, cutProfile_of_ge hδ hx.le]
+  have hks : HasCompactSupport fun x : ℂ ↦ w ‖x‖ :=
+    HasCompactSupport.intro (isCompact_closedBall _ _) hw0
   have hmain : mainTerm Q t z δ p = fun x ↦
       (((t * lap Q z : ℝ) : ℂ) * Complex.exp (-(t * finitePart Q z / 2))) *
         (u x * (w ‖x - z‖ : ℂ)) := rfl
@@ -422,7 +389,7 @@ private theorem exists_integral_mainTerm {t δ : ℝ} {z : ℂ} (ht : 0 < t) (h�
     refine HasCompactSupport.intro (isCompact_closedBall z (7 / 5 * δ)) fun x hx ↦ ?_
     rw [mem_closedBall, dist_eq_norm, not_le] at hx
     change u x * (w ‖x - z‖ : ℂ) = 0
-    rw [hw0 _ (by rwa [abs_norm]), Complex.ofReal_zero, mul_zero]
+    rw [hw0 (x - z) (by rwa [mem_closedBall_zero_iff, not_le]), Complex.ofReal_zero, mul_zero]
   obtain ⟨θ, hθ0, hθ, hmass⟩ := exists_integral_cutoff_gaussian z hδ hT0
   refine ⟨hint, θ, hθ0, hθ, ?_⟩
   have hfz : p.eval z * (expWeight Q (t / 2) z : ℂ) =
@@ -430,8 +397,11 @@ private theorem exists_integral_mainTerm {t δ : ℝ} {z : ℂ} (ht : 0 < t) (h�
     rw [expWeight_of_ne_top hz]; push_cast; ring_nf
   have huz : u z = p.eval z := by simp [hu, holPart]
   rw [← hmass, hfz, hmain, integral_const_mul,
-    integral_areaMeasure (fun x ↦ u x * (w ‖x - z‖ : ℂ)), integral_mul_radial hud z hwc hw0,
-    integral_areaMeasure (fun x ↦ cutProfile δ ‖x - z‖ * Real.exp (-(t * lap Q z * ‖x - z‖ ^ 2))),
+    integral_areaMeasure_eq (fun x ↦ u x * (w ‖x - z‖ : ℂ)),
+    integral_mul_radial hud (k := fun x ↦ w ‖x‖) (by fun_prop) hks
+      (fun _ _ h ↦ by simp only [h]) z,
+    integral_areaMeasure_eq (fun x ↦
+      cutProfile δ ‖x - z‖ * Real.exp (-(t * lap Q z * ‖x - z‖ ^ 2))),
     integral_complex_ofReal, huz]
   simp only [hw, Complex.real_smul, smul_eq_mul]
   push_cast
@@ -449,7 +419,8 @@ private theorem norm_sub_ip_le {t K δ : ℝ} {z : ℂ} (ht : 0 < t) (hK : 0 ≤
       ‖f z‖ * (2 * Real.exp (-(t * lap Q z * (5 / 4 * δ) ^ 2 / 2))) +
         3 * K * Real.exp (9 / 2 * K) * √(t * lap Q z) * (t * δ ^ 3) *
           √(∫ x, ‖f x‖ ^ 2 ∂areaMeasure) := by
-  obtain ⟨p, -, rfl⟩ := mem_weightedPoly_iff.1 hf
+  obtain ⟨p, -, rfl⟩ := Submodule.mem_map.1 hf
+  simp only [LinearMap.coe_mk, AddHom.coe_mk]
   have hT0 : 0 < t * lap Q z := mul_pos ht hΔ
   obtain ⟨hmaini, θ, hθ0, hθ, hmainv⟩ := exists_integral_mainTerm ht hδ hz hΔ p
   set M₁ : ℝ := 3 * K * Real.exp (9 / 2 * K)
@@ -497,20 +468,24 @@ private noncomputable def cutHol (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) (
   cutProfile δ ‖x - z‖ * (t * lap Q z *
     Complex.exp (t * finitePart Q z / 2 + t * holPart Q z x))
 
+/-- The holomorphic factor of `cutHol` is entire. -/
 private theorem differentiable_cutHol_factor (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) :
     Differentiable ℂ fun x ↦ (t * lap Q z : ℂ) *
       Complex.exp (t * finitePart Q z / 2 + t * holPart Q z x) :=
   (((differentiable_holPart Q z).const_mul (t : ℂ)).const_add _).cexp.const_mul _
 
+/-- `cutHol` is of class `C¹`. -/
 private theorem contDiff_cutHol (Q : ℂ → WithTop ℝ) (t : ℝ) (z : ℂ) (δ : ℝ) :
     ContDiff ℝ 1 (cutHol Q t z δ) :=
   (contDiff_cutoff z δ).mul
     (((differentiable_cutHol_factor Q t z).contDiff (n := 1)).restrict_scalars ℝ)
 
+/-- `cutHol` vanishes for `|x - z| > 7δ/5`. -/
 private theorem cutHol_eq_zero {t δ : ℝ} {z x : ℂ} (hδ : 0 < δ) (hx : 7 / 5 * δ < ‖x - z‖) :
     cutHol Q t z δ x = 0 := by
   simp [cutHol, cutProfile_of_ge hδ hx.le]
 
+/-- The support of `cutHol` is contained in the disc of radius `7δ/5`. -/
 private theorem tsupport_cutHol_subset {t δ : ℝ} {z : ℂ} (hδ : 0 < δ) :
     tsupport (cutHol Q t z δ) ⊆ closedBall z (7 / 5 * δ) := by
   refine closure_minimal (fun x hx ↦ ?_) isClosed_closedBall
@@ -625,13 +600,11 @@ private theorem integral_norm_dbar_le {t K c₀ δ M : ℝ} {z : ℂ} (ht : 0 < 
   set B : ℝ := (M / δ) ^ 2 * T ^ 2 * Real.exp (3 * K) * Real.exp (-(c₀ * t * δ ^ 2 / 2))
     with hB
   refine (integral_mono_of_nonneg (.of_forall fun x ↦ ?_)
-    ((integrable_gaussian z hT2).const_mul B)
+    ((integrable_gaussian_areaMeasure z hT2).const_mul B)
     (.of_forall (norm_dbar_sq_mul_expWeight_le ht hK hδ h3 hΔ hΔ0 hT hχ))).trans ?_
-  · have : 0 ≤ expWeight Q t x := by
-      unfold expWeight; split
-      exacts [le_rfl, (Real.exp_pos _).le]
+  · have := expWeight_nonneg Q t x
     positivity
-  rw [integral_const_mul, integral_gaussian z hT2]
+  rw [integral_const_mul, integral_gaussian_areaMeasure z hT2]
   have hδ2 : (1 : ℝ) / δ ^ 2 ≤ t := by rwa [div_le_iff₀ (by positivity)]
   have hTK : T ≤ t * K := mul_le_mul_of_nonneg_left hΔK ht.le
   have hBT : B * (T / 2)⁻¹ = 2 * M ^ 2 * (T * (1 / δ ^ 2)) * Real.exp (3 * K) *
@@ -652,9 +625,7 @@ private theorem sqrt_integral_norm_corrKernel_sq_le {t C : ℝ} {w : ℂ} (ht : 
   have h2 : ∫ x, ‖corrKernel Q t x w‖ ^ 2 ∂areaMeasure = ‖corrKernel Q t w w‖ := by
     have h := hH.integral_norm_kernel_sq w
     have h' : ∀ x, ‖corrKernel Q t x w‖ = ‖kernel areaMeasure (weightedPoly Q t) w x‖ :=
-      fun x ↦ by
-        rw [← RCLike.norm_conj]
-        exact congrArg _ (hH.conj_kernel x w)
+      fun x ↦ hH.norm_kernel_comm x w
     simp_rw [h']
     rw [← h, Complex.norm_real, Real.norm_of_nonneg
       (integral_nonneg fun x ↦ by positivity)]
@@ -669,6 +640,7 @@ private theorem two_mul_le_of_le {t δ r : ℝ} (hr : 0 < r) (hδ : 0 < δ) (h3 
   rw [mul_div_assoc', div_le_one hr] at h2
   linarith
 
+/-- A point closer to `z` than the complement of `S` belongs to `S`. -/
 private theorem mem_of_norm_sub_lt {S : Set ℂ} {x z : ℂ} (h : ‖x - z‖ < infDist z Sᶜ) :
     x ∈ S := by
   by_contra hx
@@ -775,7 +747,7 @@ private theorem exists_norm_sub_proj_le (hQ : IsAdmissible Q) {r₀ c₀ K : ℝ
   have hL2 : ∫ x, ‖k x - P x‖ ^ 2 ∂areaMeasure ≤ D * t * Real.exp (-(c₀ * t * δ ^ 2 / 2)) := by
     refine hle.trans ((mul_le_mul_of_nonneg_left hdbar (by positivity)).trans_eq ?_)
     rw [hDdef]; field_simp
-  obtain ⟨p, -, hp⟩ := mem_weightedPoly_iff.1
+  obtain ⟨p, -, hp⟩ := Submodule.mem_map.1
     ((hQ.isL2Space_weightedPoly ht0).proj_mem hkm)
   have h4 : 4 ≤ δ * √t := by
     have h5 := Real.sqrt_le_sqrt h16

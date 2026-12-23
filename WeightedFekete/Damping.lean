@@ -6,7 +6,6 @@ Authors: Joaquim Ortega-Cerdà
 module
 
 public import WeightedFekete.DampingL2
-import AnalysisToolkit.Complex.Wirtinger.Laplacian
 
 /-!
 # Off-diagonal damping of the correlation kernel
@@ -54,8 +53,7 @@ private theorem exists_norm_corrKernel_le_droplet (hQ : IsAdmissible Q) : ∃ c 
   have ht0 : 0 < t := one_pos.trans_le ht
   have hsq := Real.sqrt_pos.2 ht0
   have hH := hQ.isL2Space_weightedPoly ht0
-  have hsymm (x y : ℂ) : ‖corrKernel Q t x y‖ = ‖corrKernel Q t y x‖ := by
-    rw [corrKernel, corrKernel, ← hH.conj_kernel x y, RCLike.norm_conj]
+  have hsymm (x y : ℂ) : ‖corrKernel Q t x y‖ = ‖corrKernel Q t y x‖ := hH.norm_kernel_comm x y
   rcases le_or_gt (√t * m) 1 with h | h
   · have h1 := hi t ht w z
     rw [gapWeight_of_mem_droplet _ hz, gapWeight_of_mem_droplet _ hw, mul_one, mul_one] at h1
@@ -354,7 +352,8 @@ private theorem max_le_exp {t c d M a K : ℝ} {z v : ℂ} {p : Polynomial ℂ} 
   linarith
 
 /-- The error terms in `η` of the comparison are absorbed. -/
-private theorem absorb {t η C₀ L a q φ : ℝ} (ht : 0 < t) (hη0 : 0 ≤ η) (hη : η ≤ 1 / 2)
+private theorem le_of_absorption_eta {t η C₀ L a q φ : ℝ} (ht : 0 < t)
+    (hη0 : 0 ≤ η) (hη : η ≤ 1 / 2)
     (hC : 0 ≤ C₀) (hφ : t * q - C₀ ≤ φ)
     (hW : (1 - η) * (t⁻¹ * L + a) + η / t * φ ≤ q + η * C₀ / t) :
     t⁻¹ * L + a ≤ q + 4 * C₀ / t := by
@@ -387,9 +386,7 @@ private theorem norm_le_of_log_le {t c d M a ε C₀ y : ℝ} {w : ℂ} (ht : 0 
     have h8 := (Real.log_le_iff_le_exp (lt_max_of_lt_right hε)).1 h6
     have h9 := (le_max_left _ _).trans h8
     rwa [div_le_iff₀ (by positivity), mul_comm] at h9
-  have hgap : 0 ≤ gapWeight Q (t / 2) w := by
-    rw [gapWeight, ite_eq_right hQw]
-    exact Real.exp_nonneg _
+  have hgap : 0 ≤ gapWeight Q (t / 2) w := gapWeight_nonneg Q (t / 2) w
   refine le_of_pow_le_pow_left₀ two_ne_zero (mul_nonneg (by positivity) hgap) ?_
   rw [expWeight, gapWeight, ite_eq_right hQw, ite_eq_right hQw, mul_pow]
   refine (mul_le_mul_of_nonneg_right h5 (sq_nonneg _)).trans_eq ?_
@@ -427,14 +424,11 @@ private theorem exists_norm_corrKernel_le_outside (hQ : IsAdmissible Q) {c C : �
   have hK' (x : ℂ) : ‖corrKernel Q t x z‖ = ‖p.eval x‖ * expWeight Q (t / 2) x := by
     have h := congrFun hpe x
     simp only [LinearMap.coe_mk, AddHom.coe_mk] at h
-    rw [corrKernel, ← h, norm_mul, Complex.norm_real, Real.norm_of_nonneg]
-    unfold expWeight
-    split_ifs
-    exacts [le_rfl, Real.exp_nonneg _]
+    rw [corrKernel, ← h, norm_mul, Complex.norm_real,
+      Real.norm_of_nonneg (expWeight_nonneg _ _ _)]
   by_cases hQw : Q w = ⊤
   · rw [hK', gapWeight, expWeight, ite_eq_left hQw, ite_eq_left hQw, mul_zero, mul_zero]
   set D := 2 * c * √t * d / t with hD
-  have : 0 < D := by positivity
   have htD : t * D = 2 * c * √t * d := by rw [hD]; field_simp
   set a := D / 8 with ha
   set M := C * t with hM
@@ -488,13 +482,13 @@ private theorem exists_norm_corrKernel_le_outside (hQ : IsAdmissible Q) {c C : �
     exact infDist_le_dist_of_mem hw
   have hχw : χ w = 1 := (hχfar w (by linarith)).1
   rw [hχw, mul_one] at hW
-  have h1 := absorb ht0 hη0 hη2 hCw.le hφw hW
+  have h1 := le_of_absorption_eta ht0 hη0 hη2 hCw.le hφw hW
   rw [hK']
   refine (norm_le_of_log_le ht0 hM0 hQw (Real.exp_pos _) hta h1).trans_eq ?_
   rw [hM]
   ring
 
-/-- **Lemma 2.10 (ii)**. -/
+/-- **Lemma 2.10 (ii)**: off-diagonal damping of the correlation kernel. -/
 theorem lemma2_10_ii (hQ : IsAdmissible Q) : ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ t : ℝ, 1 ≤ t →
     ∀ z ∈ droplet Q, ∀ w, ‖corrKernel Q t z w‖ ≤
       C * t * Real.exp (-(c * √t * min (dist z w) (infDist z (droplet Q)ᶜ))) *
@@ -509,13 +503,9 @@ theorem lemma2_10_ii (hQ : IsAdmissible Q) : ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ 
   set m := min (dist z w) d with hm
   have ht0 : 0 < t := one_pos.trans_le ht
   have hH := hQ.isL2Space_weightedPoly ht0
-  have hgap : 0 ≤ gapWeight Q (t / 2) w := by
-    unfold gapWeight
-    split_ifs
-    exacts [le_rfl, Real.exp_nonneg _]
+  have hgap : 0 ≤ gapWeight Q (t / 2) w := gapWeight_nonneg Q (t / 2) w
   have hm0 : 0 ≤ m := le_min dist_nonneg infDist_nonneg
-  have hsymm : ‖corrKernel Q t z w‖ = ‖corrKernel Q t w z‖ := by
-    rw [corrKernel, corrKernel, ← hH.conj_kernel w z, RCLike.norm_conj]
+  have hsymm : ‖corrKernel Q t z w‖ = ‖corrKernel Q t w z‖ := hH.norm_kernel_comm z w
   rcases le_or_gt (√t * m) A with h | h
   · have h1 := hi t ht z w
     rw [gapWeight_of_mem_droplet _ hz, mul_one] at h1

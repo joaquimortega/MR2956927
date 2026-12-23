@@ -9,9 +9,7 @@ public import WeightedFekete.Defs
 public import AnalysisToolkit.Weights.Mollifier
 public import TauCeti.Analysis.InnerProductSpace.Harmonic.Subharmonic
 import TauCeti.Analysis.PDE.PoissonIntegral.Ball
-import Mathlib.Analysis.Complex.Harmonic.MeanValue
 import AnalysisToolkit.Complex.Wirtinger.Laplacian
-import Mathlib.Analysis.SpecialFunctions.Integrals.PosLog
 
 /-!
 # Subharmonic functions on the plane
@@ -43,22 +41,28 @@ variable {Q : ℂ → WithTop ℝ} {u v : ℂ → ℝ}
 /-- The regularization `∫ k_s(w - z) u(w) dw` of a function. -/
 noncomputable def mollify (s : ℝ) (u : ℂ → ℝ) (z : ℂ) : ℝ := ∫ w, mollifierKernel s (w - z) * u w
 
+/-- A function which is continuous on a closed disc and subharmonic in the local sense of Tau Ceti
+inside it lies at the centre below its average on the boundary circle. -/
+theorem le_circleAverage_of_subharmonicOn_ball {f : ℂ → ℝ} {c : ℂ} {r : ℝ} (hr : 0 < r)
+    (hc : ContinuousOn f (closedBall c r)) (hf : TauCeti.SubharmonicOn f (ball c r)) :
+    f c ≤ Real.circleAverage f c r := by
+  obtain ⟨v, hv, hvc, hve⟩ :=
+    TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere (c := c) (r := r)
+      (g := f) (hc.mono sphere_subset_closedBall)
+  have h1 := hf.le_of_le_sphere hc hv hvc (fun x hx ↦ (hve hx).ge) c (by simp [hr.le])
+  refine h1.trans_eq ?_
+  have h2 : InnerProductSpace.HarmonicContOnCl v (ball c |r|) := by
+    rw [abs_of_pos hr]
+    exact ⟨hv, by rwa [closure_ball _ hr.ne']⟩
+  rw [← h2.circleAverage_eq]
+  exact Real.circleAverage_congr_sphere (by simpa [abs_of_pos hr] using hve)
+
 /-- A continuous function which is subharmonic in the local sense of Tau Ceti has the sub-mean value
 property on all circles. -/
 theorem isSubharmonic_of_subharmonicOn (hu : TauCeti.SubharmonicOn u univ) : IsSubharmonic u := by
   have hc : Continuous u := continuousOn_univ.1 hu.continuousOn
   refine ⟨hc.upperSemicontinuous, fun z r _ ↦ hc.continuousOn.circleIntegrable', fun z r hr ↦ ?_⟩
-  obtain ⟨v, hv, hvc, hve⟩ :=
-    TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere (c := z) (r := r)
-      (g := u) hc.continuousOn
-  have h1 := (hu.mono (subset_univ (ball z r))).le_of_le_sphere hc.continuousOn hv hvc
-    (fun x hx ↦ (hve hx).ge) z (by simp [hr.le])
-  refine h1.trans_eq ?_
-  have h2 : InnerProductSpace.HarmonicContOnCl v (ball z |r|) := by
-    rw [abs_of_pos hr]
-    exact ⟨hv, by rwa [closure_ball _ hr.ne']⟩
-  rw [← h2.circleAverage_eq]
-  exact Real.circleAverage_congr_sphere (by simpa [abs_of_pos hr] using hve)
+  exact le_circleAverage_of_subharmonicOn_ball hr hc.continuousOn (hu.mono (subset_univ _))
 
 /-- Constants are subharmonic. -/
 theorem isSubharmonic_const (c : ℝ) : IsSubharmonic fun _ ↦ c := by
@@ -190,22 +194,6 @@ theorem isSubharmonic_of_ddbar_nonneg (hu : ContDiff ℝ 2 u) (h : ∀ z, 0 ≤ 
       unfold ddbar at this
       linarith)
 
-/-- A continuous function which is subharmonic on a disc lies at the centre below its average on
-the boundary circle. -/
-private theorem le_circleAverage_of_subharmonicOn_ball {f : ℂ → ℝ} {c : ℂ} {r : ℝ} (hr : 0 < r)
-    (hc : Continuous f) (hf : TauCeti.SubharmonicOn f (ball c r)) :
-    f c ≤ Real.circleAverage f c r := by
-  obtain ⟨v, hv, hvc, hve⟩ :=
-    TauCeti.exists_harmonicOnNhd_ball_continuousOn_closedBall_eqOn_sphere (c := c) (r := r)
-      (g := f) hc.continuousOn
-  have h1 := hf.le_of_le_sphere hc.continuousOn hv hvc (fun x hx ↦ (hve hx).ge) c (by simp [hr.le])
-  refine h1.trans_eq ?_
-  have h2 : InnerProductSpace.HarmonicContOnCl v (ball c |r|) := by
-    rw [abs_of_pos hr]
-    exact ⟨hv, by rwa [closure_ball _ hr.ne']⟩
-  rw [← h2.circleAverage_eq]
-  exact Real.circleAverage_congr_sphere (by simpa [abs_of_pos hr] using hve)
-
 /-- The Laplacian of `|x - z|²` is `4`. -/
 private theorem laplacian_norm_sub_sq (z x : ℂ) :
     Laplacian.laplacian (fun y : ℂ ↦ ‖y - z‖ ^ 2) x = 4 := by
@@ -224,7 +212,6 @@ theorem IsSubharmonic.ddbar_nonneg (hu : IsSubharmonic u) (h : ContDiff ℝ 2 u)
   by_contra! hneg
   unfold ddbar at hneg
   set L := Laplacian.laplacian u z with hL
-  have : L < 0 := by linarith
   have hcont : Continuous (Laplacian.laplacian u) := by
     rw [InnerProductSpace.laplacian_eq_iteratedFDeriv_complexPlane]
     have h2 := h.continuous_iteratedFDeriv (m := 2) le_rfl
@@ -250,7 +237,7 @@ theorem IsSubharmonic.ddbar_nonneg (hu : IsSubharmonic u) (h : ContDiff ℝ 2 u)
     rw [h1]
     linarith
   have hr2 : 0 < r / 2 := half_pos hr
-  have h1 := le_circleAverage_of_subharmonicOn_ball hr2 hfc.continuous hsub
+  have h1 := le_circleAverage_of_subharmonicOn_ball hr2 hfc.continuous.continuousOn hsub
   have hui := hu.circleIntegrable z (r / 2) hr2
   have h2 : Real.circleAverage f z (r / 2) =
       -(Real.circleAverage u z (r / 2) + η * (r / 2) ^ 2) := by
@@ -348,29 +335,32 @@ private theorem IsSubharmonic.integrableOn_closedBall (hu : IsSubharmonic u) (c 
   hu.locallyIntegrable.integrableOn_isCompact (isCompact_closedBall c R)
 
 /-- The mollifier is radial. -/
-private theorem mollifierKernel_eq_of_norm_eq (s : ℝ) {x y : ℂ} (h : ‖x‖ = ‖y‖) :
+theorem mollifierKernel_eq_of_norm_eq (s : ℝ) {x y : ℂ} (h : ‖x‖ = ‖y‖) :
     mollifierKernel s x = mollifierKernel s y := by
   simp only [mollifierKernel, averagingKernel, radialKernel, h]
 
+/-- The integrand of the regularization is integrable. -/
 private theorem integrable_mollify_integrand (hu : IsSubharmonic u) {s : ℝ} (hs : 0 < s) (z : ℂ) :
     Integrable fun w ↦ mollifierKernel s (w - z) * u w :=
   integrable_mollifierKernel_mul hs le_rfl (hu.integrableOn_closedBall z s)
 
+/-- A translate of the mollifier is integrable. -/
 private theorem integrable_mollifierKernel_sub {s : ℝ} (hs : 0 < s) (z : ℂ) :
     Integrable fun w ↦ mollifierKernel s (w - z) :=
   ((contDiff_mollifierKernel s).continuous.integrable_of_hasCompactSupport
     (hasCompactSupport_mollifierKernel hs)).comp_sub_right z
 
 /-- A regularization is bounded by the bounds of the function on the disc of radius `s`. -/
-private theorem mollify_le_of_forall (hu : IsSubharmonic u) {s M : ℝ} (hs : 0 < s) {z : ℂ}
-    (hM : ∀ w ∈ closedBall z s, u w ≤ M) : mollify s u z ≤ M := by
+theorem mollify_le_of_forall {s M : ℝ} (hs : 0 < s) {z : ℂ}
+    (hu : IntegrableOn u (closedBall z s)) (hM : ∀ w ∈ ball z s, u w ≤ M) :
+    mollify s u z ≤ M := by
   have h : mollify s u z ≤ ∫ w, mollifierKernel s (w - z) * M := by
-    refine integral_mono (integrable_mollify_integrand hu hs z)
+    refine integral_mono (integrable_mollifierKernel_mul hs le_rfl hu)
       ((integrable_mollifierKernel_sub hs z).mul_const M) fun w ↦ ?_
-    rcases le_or_gt ‖w - z‖ s with hw | hw
-    · exact mul_le_mul_of_nonneg_left (hM w (by rwa [mem_closedBall, dist_eq_norm]))
-        (mollifierKernel_nonneg hs _)
-    · simp [mollifierKernel_eq_zero hs hw.le]
+    by_cases hw : w ∈ ball z s
+    · exact mul_le_mul_of_nonneg_left (hM w hw) (mollifierKernel_nonneg hs _)
+    · rw [mem_ball, dist_eq_norm, not_lt] at hw
+      simp [mollifierKernel_eq_zero hs hw]
   rwa [integral_mul_const, integral_mollifierKernel_sub hs, one_mul] at h
 
 /-- The regularization is smooth. -/
@@ -494,7 +484,7 @@ theorem IsSubharmonic.le_mollify (hu : IsSubharmonic u) {s : ℝ} (hs : 0 < s) (
   exact sub_nonneg.1 h0
 
 /-- `log⁺ |w|² ≤ log⁺ |z|² + log 4` if `|w - z| ≤ 1`. -/
-private theorem posLog_norm_sq_le {w z : ℂ} (h : ‖w - z‖ ≤ 1) :
+theorem posLog_norm_sq_le {w z : ℂ} (h : ‖w - z‖ ≤ 1) :
     Real.posLog (‖w‖ ^ 2) ≤ Real.posLog (‖z‖ ^ 2) + Real.log 4 := by
   have hw : ‖w‖ ≤ ‖z‖ + 1 := by linarith [norm_le_norm_add_norm_sub' w z]
   have h1 : ‖w‖ ^ 2 ≤ 4 * Max.max 1 (‖z‖ ^ 2) := by
@@ -528,11 +518,11 @@ theorem IsSubharmonic.eventually_mollify_le (hu : IsSubharmonic u) (hlsc : Lower
     filter_upwards [hgrowth 2, hlog.eventually_ge_atTop (Real.log 4 + C - c - ε),
       tendsto_norm_cobounded_atTop.eventually_ge_atTop 1] with z h1 h2 h3 s hs hs1
     have hm : WeightedFekete.mollify s u z ≤ Real.posLog (‖z‖ ^ 2) + Real.log 4 + C :=
-      mollify_le_of_forall hu hs fun w hw ↦ (hC w).trans <| by
+      mollify_le_of_forall hs (hu.integrableOn_closedBall z s) fun w hw ↦ (hC w).trans <| by
         gcongr
         exact posLog_norm_sq_le (by
-          rw [mem_closedBall, dist_eq_norm] at hw
-          exact hw.trans hs1)
+          rw [mem_ball, dist_eq_norm] at hw
+          exact hw.le.trans hs1)
     have hp : Real.posLog (‖z‖ ^ 2) = Real.log (‖z‖ ^ 2) :=
       Real.posLog_eq_log (by rw [abs_of_nonneg (sq_nonneg _)]; exact one_le_pow₀ h3)
     have hle' : WeightedFekete.mollify s u z ≤ 2 * Real.log (‖z‖ ^ 2) + (c + ε) := by linarith
@@ -561,8 +551,8 @@ theorem IsSubharmonic.eventually_mollify_le (hu : IsSubharmonic u) (hlsc : Lower
           (by simpa using half_pos hδ))
     filter_upwards [h4, continuous_snd.continuousAt.eventually h3] with q hq hQ hs
     have hm : WeightedFekete.mollify q.1 u q.2 ≤ u y + ε / 2 := by
-      refine mollify_le_of_forall hu hs fun w hw ↦ (hδu ?_).le
-      rw [mem_closedBall] at hw
+      refine mollify_le_of_forall hs (hu.integrableOn_closedBall q.2 q.1) fun w hw ↦ (hδu ?_).le
+      rw [mem_ball] at hw
       linarith [dist_triangle w q.2 y, hq.1, hq.2]
     cases hQq : Q q.2 with
     | top => simp
@@ -783,7 +773,6 @@ private theorem IsSubharmonic.sub_log_nonpos (hu : IsSubharmonic u) {C : ℝ}
   have hav := circleAverage_lt_of_le hwi (fun θ ↦ hm _ (hcircle θ)) hθ₀ hlt
   exact (hsub.trans_lt hav).ne hwz₁
 
-
 /-- **Bernstein–Walsh inequality.** -/
 theorem IsSubharmonic.le_add_log (hu : IsSubharmonic u) {C : ℝ}
     (hC : ∀ z, u z ≤ Real.posLog (‖z‖ ^ 2) + C) {a : ℂ} {r M : ℝ} (hr : 0 < r)
@@ -819,11 +808,11 @@ theorem exists_continuous_minorant (hlsc : LowerSemicontinuous Q)
   · simpa [sub_eq_add_neg] using
       (husub.mollify hs0).combination (isSubharmonic_const 0) zero_le_one le_rfl (-ε)
   · have hm : mollify s u z ≤ Real.posLog (‖z‖ ^ 2) + Real.log 4 + C :=
-      mollify_le_of_forall husub hs0 fun w hw ↦ (hC w).trans <| by
+      mollify_le_of_forall hs0 (husub.integrableOn_closedBall z s) fun w hw ↦ (hC w).trans <| by
         gcongr
         exact posLog_norm_sq_le (by
-          rw [mem_closedBall, dist_eq_norm] at hw
-          exact hw.trans hs1)
+          rw [mem_ball, dist_eq_norm] at hw
+          exact hw.le.trans hs1)
     linarith
   · have h1 := hs z
     rw [zero_add] at h1

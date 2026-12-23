@@ -30,14 +30,16 @@ namespace WeightedFekete
 variable {Q : ℂ → WithTop ℝ}
 
 /-- The size of the approximate kernel, by Taylor's formula. -/
-private theorem norm_approxKernel {t : ℝ} (ht : 0 ≤ t) {z : ℂ} (hz : 0 ≤ lap Q z) (w : ℂ) :
+theorem norm_approxKernel {t : ℝ} (ht : 0 ≤ t) {z : ℂ} (hz : 0 ≤ lap Q z) (w : ℂ) :
     ‖approxKernel Q t z w‖ = t * lap Q z * Real.exp (-(t * lap Q z * ‖w - z‖ ^ 2 / 2) -
       t * (finitePart Q w - finitePart Q z - 2 * (holPart Q z w).re -
         lap Q z * ‖w - z‖ ^ 2) / 2) := by
   rw [approxKernel, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
     Real.norm_of_nonneg ht, Real.norm_of_nonneg hz, Complex.norm_exp]
   congr 2
-  simp [Complex.mul_re]
+  simp only [map_add, Complex.conj_ofReal, Complex.sub_re, Complex.mul_re, Complex.ofReal_re,
+    Complex.add_re, Complex.conj_re, Complex.ofReal_im, Complex.add_im, Complex.conj_im, zero_add,
+    mul_neg, zero_mul, neg_zero, sub_zero, Complex.div_ofNat_re, add_zero, mul_zero]
   ring
 
 /-- The modulus of the approximate kernel is almost a Gaussian. -/
@@ -100,7 +102,6 @@ private theorem abs_mul_exp_sub_le {a b x K : ℝ} (hx : 0 ≤ x) (ha : 0 ≤ a)
       have h2 : Real.exp (-v) = Real.exp (-u) * Real.exp (u - v) := by
         rw [← Real.exp_add]; ring_nf
       have h3 : Real.exp (-u) ≤ 1 := Real.exp_le_one_iff.2 (by linarith)
-      have : Real.exp (u - v) ≤ 1 := Real.exp_le_one_iff.2 (by linarith)
       nlinarith [Real.exp_pos (-u)]
     have h : ∀ u v : ℝ, 0 ≤ u → 0 ≤ v → |Real.exp (-u) - Real.exp (-v)| ≤ |u - v| := by
       intro u v hu hv
@@ -244,7 +245,11 @@ private theorem norm_exponent_sub_le {t Δ Δ₁ s R K c₀ q₁ q₂ : ℝ} {a 
     have h1 : (F - L).re = -((Δ₁ - Δ) * (t * r ^ 2) + t * e) / 2 := by
       have h2 : F.re = -(t * Δ₁ * r ^ 2 + t * e) / 2 := by
         rw [hedef]
-        simp [hFdef, Complex.mul_re]
+        simp only [hFdef, map_add, Complex.conj_ofReal, Complex.ofReal_mul, Complex.add_re,
+          Complex.sub_re, Complex.mul_re, Complex.ofReal_re, Complex.conj_re, Complex.ofReal_im,
+          Complex.add_im, Complex.conj_im, zero_add, mul_neg, zero_mul, neg_zero, sub_zero,
+          Complex.div_ofNat_re, add_zero, mul_zero, Complex.I_re, Complex.I_im, Complex.mul_im,
+          sub_self, neg_add_rev]
         ring
       have h3 : Δ * (t * r ^ 2) = ‖b - a‖ ^ 2 := by rw [htr, mul_div_cancel₀ _ hΔ.ne']
       rw [Complex.sub_re, h2, hLre, ← h3]; ring
@@ -271,7 +276,8 @@ private theorem norm_exponent_sub_le {t Δ Δ₁ s R K c₀ q₁ q₂ : ℝ} {a 
           field_simp
           linear_combination (-(conj a * (b - a))) * h3
         rw [h2, Complex.div_ofReal_im, mul_div_cancel₀ _ ht.ne']
-        simp [Complex.mul_im]
+        simp only [Complex.mul_im, Complex.conj_re, Complex.sub_im, Complex.conj_im,
+          Complex.sub_re, neg_mul, mul_neg, neg_add_rev, neg_neg]
         ring
       have h7 : F.im = -(t * H.im) - t * H₁.im + t * H₂.im := by
         simp [hFdef, Complex.mul_im]
@@ -352,7 +358,8 @@ private theorem exists_norm_sub_le_mul (hQ : IsAdmissible Q) (B₀ : ℝ) {ε : 
     _ ≤ t * ε := mul_le_mul_of_nonneg_left (by linarith) ht0.le
     _ = ε * t := mul_comm _ _
 
-/-- **Lemma 7.4**. -/
+/-- **Lemma 7.4**: the correlation kernel is close to the approximate kernel on the discs of
+radius `logScale n` around the points of the inner droplet. -/
 theorem lemma7_4 (hQ : IsAdmissible Q) {ρ : ℝ} (hρ : 0 < ρ) : ∃ C : ℝ, ∀ᶠ n : ℕ in atTop,
     ∀ z ∈ innerDroplet Q n, ∀ w ∈ ball z (logScale n),
       ‖corrKernel Q (n * ρ) z w - approxKernel Q (n * ρ) z w‖ ≤
@@ -435,7 +442,6 @@ theorem exists_asymptotics (hQ : IsAdmissible Q) {R η : ℝ} (hη : 0 < η) : �
           t * lap Q z * Real.exp (-(t * lap Q z * dist w₁ w₂ ^ 2 / 2))| ≤ η * t := by
   obtain ⟨r₀, c₀, K, hr₀, -, hc₀, hK, -, hloc, htay⟩ := hQ.exists_local_bounds
   set R' : ℝ := max R 0
-  have : 0 ≤ R' := le_max_right _ _
   obtain ⟨B, hBR, hB, happ⟩ := hQ.exists_norm_sub_le_mul (2 * R') (half_pos hη)
   refine ⟨2 * B + R', ?_⟩
   have hdiv : ∀ a : ℝ, Tendsto (fun t : ℝ ↦ a / √t) atTop (𝓝 0) := fun a ↦
@@ -634,7 +640,6 @@ private theorem eventually_norm_rescaled_sub_lt (hQ : IsAdmissible Q) {ρ : ℝ}
         Complex.exp (a * conj b - ‖a‖ ^ 2 / 2 - ‖b‖ ^ 2 / 2)‖ < η := by
   obtain ⟨r₀, c₀, K, hr₀, -, hc₀, hK, -, hloc, htay⟩ := hQ.exists_local_bounds
   set R₁ : ℝ := R / √c₀ with hR₁
-  have : 0 ≤ R₁ := by positivity
   obtain ⟨B, hBR, hB, happ⟩ := hQ.exists_norm_sub_le_mul (2 * R₁)
     (show 0 < c₀ * η / 4 by positivity)
   set P : ℝ := 10 * K * R ^ 3 / c₀
