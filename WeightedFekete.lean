@@ -4,6 +4,7 @@ public import WeightedFekete.Asymptotics
 public import WeightedFekete.Boundary
 public import WeightedFekete.BoundaryKernel
 public import WeightedFekete.Damping
+public import WeightedFekete.DampingL2
 public import WeightedFekete.Defs
 public import WeightedFekete.Density
 public import WeightedFekete.Droplet
