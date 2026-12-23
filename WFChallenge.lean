@@ -239,7 +239,7 @@ end
 end
 
 run_cmd do
-  let source := `WeightedFekete.Asymptotics
+  let source := `WeightedFekete.ApproxKernel
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
@@ -247,7 +247,7 @@ section
 
 @[expose] public section
 
-open MeasureTheory Metric Set Filter
+open MeasureTheory Metric Set Filter AnalysisToolkit
 
 open scoped ComplexConjugate Topology
 
@@ -272,7 +272,7 @@ end
 end
 
 run_cmd do
-  let source := `WeightedFekete.Boundary
+  let source := `WeightedFekete.BoundaryKernel
   Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
   modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
 
@@ -294,8 +294,6 @@ noncomputable def normalCdf (z : ℂ) : ℂ :=
 /-- The kernel `𝐅(z, w) = e^{z w̄ - |z|²/2 - |w|²/2} Φ(-z - w̄)`. -/
 noncomputable def boundaryKernel (z w : ℂ) : ℂ :=
   Complex.exp (z * conj w - ‖z‖ ^ 2 / 2 - ‖w‖ ^ 2 / 2) * normalCdf (-z - conj w)
-
-variable {ρ : ℝ} {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}
 
 end WeightedFekete
 
@@ -408,7 +406,7 @@ section
 
 @[expose] public section
 
-open MeasureTheory Metric Set Filter
+open MeasureTheory Metric Set Filter AnalysisToolkit
 
 open scoped ComplexConjugate Topology
 
@@ -456,9 +454,9 @@ section
 
 public section
 
-open MeasureTheory Metric Set Filter
+open MeasureTheory Metric Set Filter AnalysisToolkit Module
 
-open scoped ComplexConjugate Topology
+open scoped ComplexConjugate Topology Nat
 
 namespace WeightedFekete
 
@@ -466,6 +464,34 @@ namespace WeightedFekete
 theorem proposition8_7 (s : ℝ) : ∃ C : ℝ, ∀ t : ℝ, 1 ≤ t →
     ∀ z ∈ closedBall (0 : ℂ) (1 + s / √t), ∀ w ∈ closedBall (0 : ℂ) (1 + s / √t),
       ‖corrKernel ginibre t z w‖ ≤ C * t / (1 + √t * ‖z - w‖) := by
+  sorry
+
+end WeightedFekete
+
+end
+
+end
+
+run_cmd do
+  let source := `WeightedFekete.BoundaryKernel
+  Lean.modifyEnv fun env ↦ (Lean.Meta.auxLemmasExt.setState env {}).setMainModule source
+  modify fun s ↦ { s with auxDeclNGen := .ofPrefix (Lean.mkPrivateName s.env .anonymous) }
+
+section
+
+@[expose] public section
+
+open MeasureTheory Metric Set Filter
+
+open scoped ComplexConjugate ENNReal Topology
+
+namespace WeightedFekete
+
+/-- **Lemma 8.6**. -/
+theorem lemma8_6 {ρ : ℝ} (hρ : 0 < ρ) (z : ℂ) :
+    ρ ^ 2 * ∫ w, Real.exp (-(ρ * ‖z - w‖ ^ 2)) *
+      ‖normalCdf (-(√ρ * (z + conj w)))‖ ^ 2 ∂areaMeasure =
+        ρ * (normalCdf ((-(2 * √ρ * z.re) : ℝ) : ℂ)).re := by
   sorry
 
 end WeightedFekete
@@ -488,6 +514,10 @@ open MeasureTheory Metric Set Filter
 open scoped Topology
 
 namespace WeightedFekete.IsAdmissible
+
+open AnalysisToolkit
+
+open scoped ComplexConjugate ContDiff
 
 variable {Q : ℂ → WithTop ℝ}
 
@@ -569,13 +599,6 @@ theorem lemma8_2 {ρ : ℝ} (hρ : 0 < ρ) {z₀ : ℂ} (hz₀ : ‖z₀‖ = 1)
         (Matrix.of fun i j ↦ corrKernel ginibre (n * ρ) (z₀ * (1 + a i / √(n * ρ)))
           (z₀ * (1 + a j / √(n * ρ)))).det)
       (fun a ↦ (Matrix.of fun i j ↦ boundaryKernel (a i) (a j)).det) atTop := by
-  sorry
-
-/-- **Lemma 8.6**. -/
-theorem lemma8_6 {ρ : ℝ} (hρ : 0 < ρ) (z : ℂ) :
-    ρ ^ 2 * ∫ w, Real.exp (-(ρ * ‖z - w‖ ^ 2)) *
-      ‖normalCdf (-(√ρ * (z + conj w)))‖ ^ 2 ∂areaMeasure =
-        ρ * (normalCdf ((-(2 * √ρ * z.re) : ℝ) : ℂ)).re := by
   sorry
 
 variable {ρ : ℝ} {Z : ℕ → Finset ℂ} {ζ : ℕ → ℂ}

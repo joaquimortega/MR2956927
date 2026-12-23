@@ -3,7 +3,7 @@
 # projects of the machine and the build lock of the paper.
 #   scripts/run_comparator.sh                 all the theorems in one run (log: comparator/last_run.log)
 #   scripts/run_comparator.sh PART…           one run for each PART, a list of theorems separated by
-#                                             commas (without the prefix FM.Main.); the logs are joined
+#                                             commas (without the prefix WeightedFekete.); the logs are joined
 # The exported files (about 1 GB) go to .lake/comparator-tmp, on disk: /tmp is often in memory. They are
 # deleted at the end, also when the run is killed.
 # COMPARATOR_MEM is the memory cap (default 12G), COMPARATOR_FREE the GB that must be available.
@@ -27,7 +27,7 @@ for part in "$@"; do
   python3 - "$part" "$tmp/config.json" <<'P'
 import json, sys
 c = json.load(open("comparator/config.json"))
-names = ["FM.Main." + t for t in sys.argv[1].split(",")]
+names = ["WeightedFekete." + t for t in sys.argv[1].split(",")]
 assert set(names) <= set(c["theorem_names"]), names
 c["theorem_names"] = names
 json.dump(c, open(sys.argv[2], "w"))
