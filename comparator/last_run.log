@@ -1,0 +1,27 @@
+Resolving dependencies
+Building WFChallenge
+⚠ [18399/18401] Replayed WFChallenge
+warning: WFChallenge.lean:355:8: declaration uses `sorry`
+warning: WFChallenge.lean:387:8: declaration uses `sorry`
+warning: WFChallenge.lean:421:8: declaration uses `sorry`
+warning: WFChallenge.lean:430:8: declaration uses `sorry`
+warning: WFChallenge.lean:465:8: declaration uses `sorry`
+warning: WFChallenge.lean:492:8: declaration uses `sorry`
+warning: WFChallenge.lean:526:8: declaration uses `sorry`
+warning: WFChallenge.lean:560:8: declaration uses `sorry`
+warning: WFChallenge.lean:567:8: declaration uses `sorry`
+warning: WFChallenge.lean:597:8: declaration uses `sorry`
+warning: WFChallenge.lean:634:8: declaration uses `sorry`
+warning: WFChallenge.lean:670:8: declaration uses `sorry`
+warning: WFChallenge.lean:678:8: declaration uses `sorry`
+warning: WFChallenge.lean:710:8: declaration uses `sorry`
+warning: WFChallenge.lean:716:8: declaration uses `sorry`
+warning: WFChallenge.lean:723:8: declaration uses `sorry`
+Build completed successfully (18401 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, WeightedFekete.IsAdmissible.theorem1_1_subset, WeightedFekete.IsAdmissible.theorem1_1_tendsto, WeightedFekete.IsAdmissible.theorem1_3, WeightedFekete.IsAdmissible.theorem1_3_strong, WeightedFekete.theorem1_5_top, WeightedFekete.theorem1_5, WeightedFekete.remark1_6, WeightedFekete.IsAdmissible.lemma2_4_i, WeightedFekete.IsAdmissible.lemma2_4_ii, WeightedFekete.IsAdmissible.lemma2_10_i, WeightedFekete.IsAdmissible.lemma2_10_ii, WeightedFekete.IsAdmissible.lemma7_4, WeightedFekete.IsAdmissible.lemma8_1, WeightedFekete.lemma8_2, WeightedFekete.lemma8_6, WeightedFekete.proposition8_7, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from WFChallenge
+Building WFSolution
+Build completed successfully (20022 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, WeightedFekete.IsAdmissible.theorem1_1_subset, WeightedFekete.IsAdmissible.theorem1_1_tendsto, WeightedFekete.IsAdmissible.theorem1_3, WeightedFekete.IsAdmissible.theorem1_3_strong, WeightedFekete.theorem1_5_top, WeightedFekete.theorem1_5, WeightedFekete.remark1_6, WeightedFekete.IsAdmissible.lemma2_4_i, WeightedFekete.IsAdmissible.lemma2_4_ii, WeightedFekete.IsAdmissible.lemma2_10_i, WeightedFekete.IsAdmissible.lemma2_10_ii, WeightedFekete.IsAdmissible.lemma7_4, WeightedFekete.IsAdmissible.lemma8_1, WeightedFekete.lemma8_2, WeightedFekete.lemma8_6, WeightedFekete.proposition8_7, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from WFSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!

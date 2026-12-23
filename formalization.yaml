@@ -1,0 +1,215 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "Beurling–Landau densities of weighted Fekete sets and correlation kernel estimates (Ameur, Ortega-Cerdà 2012)"
+  description: >-
+    A Lean 4 / Mathlib / Tau Ceti formalization of Y. Ameur, J. Ortega-Cerdà, "Beurling–Landau densities of
+    weighted Fekete sets and correlation kernel estimates", J. Funct. Anal. 263 (2012), 1825–1861 (MR2956927).
+
+    Proved here: weighted Fekete sets are contained in the droplet and converge to the equilibrium measure
+    (Theorem 1.1); their Beurling–Landau density is 1 in the bulk (Theorem 1.3), also under the weaker condition
+    of the conjecture of Section 1.4, part (i), for potentials of class C^3; for the Ginibre potential the density
+    is 1 in the bulk and 1/2 at the boundary (Theorem 1.5, Remark 1.6). The lemmas on sampling and interpolating
+    families, on the spectrum of the concentration operator, and the estimates and asymptotics of the
+    correlation kernel are proved too, also those that the paper quotes: there is no literature hypothesis.
+
+    Techniques. Weighted polynomials are finite dimensional L^2 spaces with a reproducing kernel. The estimates
+    of the kernel come from Hörmander's theorem with a twisted weight, and from subharmonic functions and the
+    obstacle problem for the equilibrium potential. The densities follow Landau's method: the eigenvalues of the
+    concentration operator are counted with the first two traces. At the boundary of the Ginibre droplet the
+    traces are computed with the limit kernel, given by the complementary error function.
+
+    The formalization was directed by one of the authors of the paper. NOTEBOOK.md records the corrections,
+    clarifications and simplifications; a corrected version of the paper is fixed/weighted_fekete_fixed.pdf.
+  authors:
+    - "Claude Opus 5.6 and Claude Sonnet 5.6 (Anthropic), multi-agent run in Claude Code"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+repository:
+  role: "substantive-development"
+
+sources:
+  - title: "Beurling–Landau densities of weighted Fekete sets and correlation kernel estimates"
+    authors: ["Yacin Ameur", "Joaquim Ortega-Cerdà"]
+    id: "doi:10.1016/j.jfa.2012.06.011"
+    type: "article"
+    location: "all the paper, except part (ii) of the conjecture of Section 1.4"
+    relationship: "formalizes"
+    note: >-
+      The printed version is authoritative, except for the errors recorded in NOTEBOOK.md. Lemma 4.1 has an
+      additional hypothesis, which holds in the case where the paper uses it.
+    author_endorsement: "participated"
+
+related_formalizations:
+  - id: "https://github.com/TauCetiProject/TauCeti"
+    relationship: "builds-on"
+    note: "Lake dependency (commit b1f62893), through AnalysisToolkit v0.3.0."
+  - id: "https://github.com/joaquimortega/MR3459956"
+    relationship: "builds-on"
+    note: "Finite dimensional spaces with a reproducing kernel and one lemma on eigenvalues, adapted (commit 1e79e71)."
+
+classification:
+  arxiv: ["math.CV", "math.PR"]
+  msc2020: ["31A15", "30E05"]
+
+status:
+  scope: >-
+    Proved: the numbered results of the paper. Not proved: part (ii) of the conjecture of Section 1.4, which is
+    open in the paper. About 16700 lines in WeightedFekete/ (20 files); no sorry, axiom or native_decide; no
+    linter warning with the Mathlib standard set; 16 main theorems checked by lake comparator.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "WeightedFekete.IsAdmissible.theorem1_1_subset"
+      file: "WeightedFekete/Droplet.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.theorem1_1_tendsto"
+      file: "WeightedFekete/Equilibrium.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.theorem1_3"
+      file: "WeightedFekete/FeketeBulk.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.theorem1_3_strong"
+      file: "WeightedFekete/FeketeBulk.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.theorem1_5_top"
+      file: "WeightedFekete/FeketeGinibre.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.theorem1_5"
+      file: "WeightedFekete/FeketeGinibre.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.remark1_6"
+      file: "WeightedFekete/FeketeGinibre.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma2_4_i"
+      file: "WeightedFekete/Density.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma2_4_ii"
+      file: "WeightedFekete/Density.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma2_10_i"
+      file: "WeightedFekete/Local.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma2_10_ii"
+      file: "WeightedFekete/Damping.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma7_4"
+      file: "WeightedFekete/Asymptotics.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.IsAdmissible.lemma8_1"
+      file: "WeightedFekete/Asymptotics.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.lemma8_2"
+      file: "WeightedFekete/Boundary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.lemma8_6"
+      file: "WeightedFekete/BoundaryKernel.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "WeightedFekete.proposition8_7"
+      file: "WeightedFekete/Ginibre.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-6"]
+      framework: "Claude Code"
+      tool_setup: >-
+        One coordinator session: design, definitions, statements, proof documents, merging, the corrected paper.
+        Three independent referee agents reviewed definitions, statements and proof documents before the
+        implementation. Each agent worked in its own git worktree with a memory-capped build wrapper; a script
+        checked at every merge that no reviewed statement changed.
+      cost:
+        wall_time: "about 3 hours, including one pause (usage limit)"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only; Lean builds on one Linux workstation"
+      prompting_notes: >-
+        Guides for implementers and reviewers (blueprint/GUIDE_*.md); statements frozen after review.
+    - method: "agent"
+      models: ["claude-sonnet-5-6"]
+      framework: "Claude Code"
+      tool_setup: "Implementers and quality pass: proofs of the reviewed scaffold from the proof documents."
+      cost:
+        wall_time: "included above"
+        spend_usd: "subscription-based usage"
+        hardware: "API-only"
+  spend_usd: "subscription-based usage"
+
+fidelity:
+  divergences: >-
+    Lemma 4.1 has the additional hypothesis that a fixed part of the norm of the weighted polynomials is on the
+    droplet (gap in the paper). Theorem 1.3 and Lemma 2.4 require the condition on the distance for all large n.
+    For non-integer nρ the weight is e^(-nρQ/2), not the weight of the convention of the paper. Lemma 8.1 has the
+    factor ΔQ(z_n) in the scale, and class C^3 is enough. New proofs for Lemma 8.6 and formula (8.9), whose
+    printed proofs are wrong or incomplete. NOTEBOOK.md has the details.
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude Opus 5.6 referee agents (reviews/rv1–rv3)"
+  notes: >-
+    The definitions, the statements and the proof documents were reviewed before the implementation. The main
+    statements are checked by lake comparator against the self-contained WFChallenge.lean.
+
+alignment:
+  namespace: "WeightedFekete"
+  note: "Definitions: WeightedFekete/Defs.lean. Correspondence with the paper: README.md."
+
+acknowledgements: >-
+  Mathlib; Tau Ceti (TauCetiProject); leanprover/comparator; the formalization.yaml schema of the
+  mathlib-initiative.

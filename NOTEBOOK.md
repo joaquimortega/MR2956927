@@ -26,5 +26,5 @@ Page and formula numbers refer to the printed paper (J. Funct. Anal. 263 (2012),
 ## Simplifications and additions
 18. Theorem 1.3 holds if only `√n dist(zₙ,∂S) → ∞`: part (i) of the conjecture of Section 1.4, for potentials of class `C³`.
 19. The interpolation of operators in Section 6 is an instance of the Cauchy–Schwarz inequality.
-20. Lemma 6.5 needs no case distinction. Lemmas 6.3, 6.5 and 6.6 also follow from `∫|𝐊(z,·)|² = 𝐊(z,z)` and Lemma 2.9.
+20. Lemma 6.5 needs no case distinction. Lemmas 6.3, 6.5 and 6.6 also follow, without Lemma 2.10 (ii), from `∫|𝐊(z,·)|² = 𝐊(z,z)` and Lemma 2.9. The formalized proofs are those of the paper; the shorter ones are used only for the strong form of Theorem 1.3 (entry 18).
 21. Remark 1.6 follows from Theorem 1.5 with `L = 0`, since moving the centres by `O(1/√n)` does not change the densities. Proposition 8.7 follows from summation by parts; the asymptotic formulas of [9] and [26] are not needed. Lemma 8.8 holds with better constants.

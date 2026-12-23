@@ -416,7 +416,8 @@ variable {Q : ℂ → WithTop ℝ}
 
 namespace IsAdmissible
 
-/-- **Lemma 7.4**. -/
+/-- **Lemma 7.4**: the correlation kernel is close to the approximate kernel on the discs of
+radius `logScale n` around the points of the inner droplet. -/
 theorem lemma7_4 (hQ : IsAdmissible Q) {ρ : ℝ} (hρ : 0 < ρ) : ∃ C : ℝ, ∀ᶠ n : ℕ in atTop,
     ∀ z ∈ innerDroplet Q n, ∀ w ∈ ball z (logScale n),
       ‖corrKernel Q (n * ρ) z w - approxKernel Q (n * ρ) z w‖ ≤
@@ -521,7 +522,7 @@ open scoped ComplexConjugate ContDiff
 
 variable {Q : ℂ → WithTop ℝ}
 
-/-- **Lemma 2.10 (ii)**. -/
+/-- **Lemma 2.10 (ii)**: off-diagonal damping of the correlation kernel. -/
 theorem lemma2_10_ii (hQ : IsAdmissible Q) : ∃ c C : ℝ, 0 < c ∧ 0 < C ∧ ∀ t : ℝ, 1 ≤ t →
     ∀ z ∈ droplet Q, ∀ w, ‖corrKernel Q t z w‖ ≤
       C * t * Real.exp (-(c * √t * min (dist z w) (infDist z (droplet Q)ᶜ))) *
