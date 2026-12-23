@@ -10,6 +10,7 @@ public import WeightedFekete.Defs
 public import WeightedFekete.Density
 public import WeightedFekete.Droplet
 public import WeightedFekete.Equilibrium
+public import WeightedFekete.EquilibriumMeasure
 public import WeightedFekete.FeketeBulk
 public import WeightedFekete.FeketeGinibre
 public import WeightedFekete.Ginibre
