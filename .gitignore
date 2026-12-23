@@ -1,0 +1,12 @@
+.lake/
+*.olean
+/build
+# The source paper is kept locally only (copyright).
+/literature
+*.pdf
+# Corrected paper: only its clean PDF is committed; the TeX and the red-marked version stay local.
+fixed/*
+!fixed/weighted_fekete_fixed.pdf
+scratch/
+.claude/
+STATE.md

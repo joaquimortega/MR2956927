@@ -1,0 +1,28 @@
+name = "WeightedFekete"
+version = "0.1.0"
+defaultTargets = ["WeightedFekete"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Common library of complex analysis tools; Mathlib and Tau Ceti come through it.
+[[require]]
+name = "AnalysisToolkit"
+git = "https://github.com/joaquimortega/AnalysisToolkit"
+rev = "v0.3.0"
+
+[[lean_lib]]
+name = "WeightedFekete"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
+
+# Self-contained statements file and its solution, checked by the comparator (see comparator/).
+[[lean_lib]]
+name = "WFChallenge"
+
+[[lean_lib]]
+name = "WFSolution"

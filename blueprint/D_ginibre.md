@@ -1,0 +1,26 @@
+# D. The Ginibre potential
+
+## D1 `Ginibre.lean` (`t > 0`, `N = ⌈t⌉₊`, `c_k = t^k/k!`)
+* `droplet_ginibre`: for `0 < |z₀|² = a ≤ 1`, `a log|z|² + a - a log a ≤ |z|²` with equality at `|z|² = a` (`log x ≤ x-1`); its truncation is in `SH_Q`, so `z₀ ∈ S`; for `0` use the constant `0`. If `|z₀| > 1`: `u ≤ 1` on the unit circle, so `u(z₀) ≤ 1 + log|z₀|² < |z₀|²` by Bernstein–Walsh.
+* `isAdmissible_ginibre`, `lap_ginibre`: direct. `corrKernel_ginibre`: the monomials are orthogonal, `∫|z|^{2k}e^{-t|z|²}dA = k!/t^{k+1}`.
+* `exists_le_norm_corrKernel_ginibre_self`: `K(z,z)/t = ∑_{k<N}e^{-λ}λ^k/k!`, `λ = t|z|² ≤ t + C√t`, is decreasing in `λ`; for `t ≥ t₁` the terms with `N-2√t ≤ k ≤ N-√t` are `≥ c/√t` (Stirling); for `1 ≤ t ≤ t₁` the term `k = 0`.
+* `exists_integral_le_setIntegral_ginibre`: the monomials are orthogonal on all discs around `0`; so it is enough that `∫₀ᵗx^ke^{-x}dx ≥ c k!` for `k < t`, i.e. `P(Poisson(t) ≥ k+1) ≥ c`, `k+1 ≤ N < t+1`; as before by Stirling for large `t`, by positivity and compactness on `[t₀,t₁]`.
+* `lemma8_8`: `|1-zw̄|² - |z-w|² = (1-|z|²)(1-|w|²)`. If the right side is negative, one of the moduli is `> 1`; replace that point by its radial projection to the circle (distance `≤ a`).
+* `lemma8_10`: `ζ = zw̄`. `|ζ| ≤ 1`: `c_k` decreases for `k ≥ N`; Abel: `|1-ζ||∑_{k≥N}c_kζ^k| ≤ 2c_N|ζ|^N`. `|ζ| ≥ 1`: `c_k` increases for `k ≤ N-1`: `|1-ζ||∑_{k<N}c_kζ^k| ≤ 2c_{N-1}|ζ|^N`. Then `c_N|ζ|^Ne^{-t|ζ|} ≤ N^Ne^{-N}/N! ≤ C/√t`, `N/t ≤ 2`, and `|ζ| ≤ (|z|²+|w|²)/2`, `|e^{tζ}|e^{-t(|z|²+|w|²)/2} = e^{-t|z-w|²/2}`. This replaces the asymptotic formulas of Bleher–Mallison and Szegő.
+* `proposition8_7`: `|K| ≤ Ct` settles `√t|z-w| ≤ 8|s|+8` and `t ≤ s²`; otherwise Lemma 8.8 gives `|z-w| ≤ 2|1-zw̄|`, and `xe^{-x²/2} ≤ 1`.
+
+## D2 `Boundary.lean`
+Let `T_t(ξ) = e^{-tξ}∑_{k<N}(tξ)^k/k!`.
+* `lemma8_2`: `T_t'(ξ) = -t e^{-tξ}(tξ)^{N-1}/(N-1)!`. With `ξ = 1+v/√t`: `d/dv T_t(1+v/√t) → -(2π)^{-1/2}e^{-v²/2}` locally uniformly in `v ∈ ℂ` (Stirling, `log(1+x) = x - x²/2 + O(x³)`), and `T_t(1-M/√t) ≥ 1 - 2/M²` by Chebyshev for the Poisson law. So `T_t(1+v/√t) → Φ(-v)`. Also `K(z₀u,z₀u') = K(u,u')`, and `tξ - t(|u|²+|u'|²)/2 = ab̄ - |a|²/2 - |b|²/2 + i√t Im(a-b)`, `v = a+b̄+ab̄/√t`; the last term cancels in the determinants.
+* `normalCdf_ofReal`: Gaussian integral. `norm_boundaryKernel_lt_one`: `|𝐅(z,w)|² ≤ 𝐅(z,z)𝐅(w,w) = Φ(-2Re z)Φ(-2Re w) < 1` (formula (*) below and Cauchy–Schwarz).
+* `lemma8_5`: `Φ(a+ib) = Φ(a) + (2π)^{-1/2}∫₀^b i e^{-(a+is)²/2}ds`, `a = -Re(z+w)`, `b = -Im(z-w)`, and `∫₀^{|b|}e^{s²/2}ds = √2 e^{b²/2}·dawson(|b|/√2)`. The paper has `Im(z-w)` in place of its modulus. `lemma8_5_decay`: `dawson(x) ≤ C/(1+x)`.
+* `lemma8_6`: scale to `ρ = 1`. (*) `𝐅(z,w) = ∫₀^∞ b_s(z) conj b_s(w) ds`, `b_s(z) = (2π)^{-1/4}·e^{-|z|²/2 + z²/2 - (s+2z)²/4}` up to normalization (check: `Φ(-z-w̄)` as an integral over `s ≥ 0`). For fixed `z` and `w = x+iy`, `y ↦ 𝐅(z,w)` is, up to a factor of modulus one, the Fourier transform of a Gaussian on a half-line; Plancherel in `y`, then integrate in `x`: `∫|𝐅(z,w)|²dA(w) = 𝐅(z,z)`. Mathlib: `MeasureTheory.Lp.norm_fourier_eq`. **The proof in the paper is wrong**: (8.8) is false for `|Φ|²`, and (8.7) has `Φ` in place of `|Φ|²`.
+* `tendsto_concTrace_ginibre`, `tendsto_concTraceSq_ginibre`: `ζₙ ≠ 0` for large `n`; rotate; Lemma 8.2 with `k = 1, 2` is uniform on compact sets.
+* `formula8_4`: scale by `R`; `Φ(-2√ρRx - …) → 1_{x<0}`; dominated convergence; the half disc has `dA`-area `½`.
+* `formula8_9`: by Lemma 8.6 the difference is `ρ²∫_{D}∫_{Dᶜ}e^{-ρ|z-w|²}|Φ|²`, `D = D(-L;R)`. Put `J_A(z) = ∫_{|w-z|>A}|𝐅(z,w)|²dA(w) ≤ 𝐅(z,z) ≤ 1`. The part of `D` at distance `≤ A` from `∂D` has area `O(AR)`. For the rest one needs `J_A → 0` as `A → ∞` uniformly off a set of small proportion: `J_A` depends only on `Re z`; for `|Re z| ≤ B`, that strip has area `O(BR)`; for `Re z ≥ B`, `J_A ≤ Φ(-2B)`; for `Re z ≤ -B`, `J_A(z) ≤ 2∫_{|w-z|>A}e^{-|z-w|²} + 2∫e^{-|z-w|²}|1-Φ(-z-w̄)|²`, and the last integral equals `1 - Φ(-2Re z) ≤ Φ(-2B)` (expand and use Lemma 8.6 and the mean value property, or (*) on the other half-line). The bound `|𝐅|² ≤ C/(1+|z-w|)²`, used in the paper, is not integrable.
+* `lemma2_6_*`: `le_lowerDensity_of_trace`, `upperDensity_le_of_trace`, with `E(R) = |T(R) - aR²| + |T(R) - T₂(R)| + 1`, `T`, `T₂` the limits of the traces. Lemma 4.1 with `hmass` from D1; Lemma 4.4. For `L = +∞`: `exists_trace_estimates` (`d(z) = 1-|z|`).
+
+## D3 `FeketeGinibre.lean`
+* `lemma2_7_*`: `ε = |ρ-1|/3`, `L_a = (K(·,a)/K(a,a))³ℓ_a`, `L̃_a(z) = (K(a,z)/K(z,z))³ℓ_a(z)`, as in C3, with Remark 8.4 for the denominators (no restriction to `Sₙ`), `∫|K(·,a)|² = K(a,a)` for the `L¹` bounds, and Proposition 8.7: `|L_a| ≤ C(1+√n|z-a|)^{-3}` on `D⁺`, whose sum over a separated set is bounded. `T` is bounded on `D`, so on `ℂ` by Lemma 2.8. Small `n` as in C3. `IsMFamily`: take `2s` = the separation constant and `s ≤ 1`.
+* `theorem1_5_top`, `theorem1_5`: Lemmas 2.6 and 2.7 for all `ρ < 1`, `ρ > 1`.
+* `remark1_6`: every subsequence has a further one along which `√n(1-|ζₙ|)` converges. To avoid subsequences of families, prove the bounds of the counting function uniformly for `L ∈ [0,M]`: for every `R`, the limits of the traces are uniform for `L` in a compact set, and so are (8.4), (8.9). State this uniform version first and deduce the convergent case.

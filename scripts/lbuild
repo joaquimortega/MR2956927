@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# lake build for a paper: memory cap, one build at a time for the project, and all packages read-only
+# (the shared store and the toolkit release).  Usage: scripts/lbuild <lake build args>
+# `scripts/lbuild --file F.lean` elaborates one file.  Set PROJECT to the name of the paper below.
+set -uo pipefail
+PROJECT="${PROJECT:-$(basename "$(git rev-parse --path-format=absolute --git-common-dir | xargs dirname)")}"
+exec 9>"/tmp/$PROJECT-lean-build.lock"; flock 9
+if [ "${1:-}" = "--file" ]; then set -- env lean "$2"; else set -- build "$@"; fi
+guard=(bwrap --dev-bind / / --die-with-parent)
+while read -r d; do guard+=(--ro-bind "$d" "$d"); done \
+  < <(for p in .lake/packages .lake/packages/*; do [ -L "$p" ] && readlink -f "$p"; done | sort -u)
+# The machine is shared: wait until there is memory for the build.
+until [ "$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)" -ge "${LEAN_MIN_FREE:-9}" ]; do sleep 10; done
+exec systemd-run --user --scope -q -p MemoryMax="${LEAN_MEM:-7G}" -p MemorySwapMax=0 \
+  nice -n 19 env LEAN_NUM_THREADS=2 "${guard[@]}" lake "$@"

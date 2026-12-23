@@ -1,0 +1,12 @@
+# E. The equilibrium measure (`Equilibrium.lean`)
+
+Theorem 1.1 (2) is quoted in the paper from Saff–Totik; nothing else depends on it. Assumption `hc`: `e^{-Q}` is continuous. Proof with the tools of the paper.
+1. `continuous_equilibriumPotential`: replace `u ∈ SH_Q` by `max(u, min Q)`. All these `u` are bounded on compact sets by one constant. `u * k_r` is equicontinuous for fixed `r`, and `u ≤ u * k_r ≤ Q + ε(r)` with `ε(r) → 0` independent of `u`, because `min(Q, M)` is uniformly continuous on compact sets. So `Q̂ ≤ sup_u u*k_r ≤ Q̂ + ε(r)`: `Q̂` is a uniform limit of continuous functions. Hence `Q̂ ∈ SH_Q`.
+2. `isCompact_droplet`: `S` is closed (`Q`, `Q̂` continuous) and bounded.
+3. `Q̂(z+h) + Q̂(z-h) - 2Q̂(z) ≤ C|h|²`: `u = ½(Q̂(·+h) + Q̂(·-h))` satisfies `u ≤ Q + C|h|²` on `S`; touching argument. As `Q̂` is subharmonic, mollifying gives bounded second derivatives: `Q̂ ∈ C^{1,1}`.
+4. `Q̂` is harmonic off `S`: on a disc `D` with closure in `Sᶜ`, the Poisson modification `u` of `Q̂` is subharmonic; by the touching argument `u ≤ Q`, so `u ≤ Q̂`.
+5. `integral_equilibriumPotential_mul_ddbar`: `Q - Q̂ ≥ 0` is `C^{1,1}` near `S` and vanishes on `S`: a.e. on `S` its second derivatives are `0` (Lipschitz functions are constant a.e.-differentiable on level sets). With 4 and integration by parts for `C^{1,1}` functions, `ddbar Q̂ = 1_S ΔQ`.
+6. Total mass `1`: `Q̂(z) - log⁺|z|²` is bounded (truncated logarithms are in `SH_Q`), and the derivative of the circle average with respect to `log r²` is the mass of the disc.
+7. `σ(∂S) = 0`: for `z₁ ∈ ∂S` and small `r`, `sup_{D(z₁,r)}(Q - Q̂) ≥ cr²` (maximum principle for `Q - Q̂ - c|z-z₂|²` on `D(z₂,r/2) ∖ S`, `z₂ ∉ S` near `z₁`). With `C^{1,1}`, `D(z₁,r)∖S` contains a disc of radius `c'r`: `∂S` has no point of density (Lebesgue).
+8. For `f` continuous with compact support in the interior of `S`: `n⁻¹∑f(a) → ∫fdσ`. Coupling: `w_a(y) = ℓ_a(y) conj K_n(y,a)`, `∫w_a dA = ℓ_a(a) = 1`, `∑_a w_a(y) = K_n(y,y)`. So `∑_a f(a) - ∫fK_n(y,y) = ∑_a∫(f(a)-f(y))w_a(y)dA(y)`, `|w_a| ≤ |K_n(y,a)|`. If `a` or `y` is in the support of `f`, Lemma 2.10 (ii) gives `∫|K_n(y,a)|dA(y) ≤ C` near the diagonal and `O(e^{-c√n})` at positive distance; uniform continuity of `f`: the sum is `o(n)`. And `K_n(y,y)/n → ΔQ(y)` boundedly in the interior (`exists_asymptotics`).
+9. `theorem1_1_tendsto`: `σ(int S) = 1` by 6 and 7, and the counting measures have mass `1`: convergence on `C_c(int S)` implies it for all bounded continuous functions.

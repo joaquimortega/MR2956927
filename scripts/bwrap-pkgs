@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# /usr/bin/bwrap plus a read-only bind of every package that `.lake/packages` links to (the shared
+# store and the toolkit release): inside the sandbox of the comparator these links would dangle.
+# Usage: COMPARATOR_BWRAP=$PWD/scripts/bwrap-pkgs lake comparator --config comparator/config.json
+binds=()
+while read -r d; do binds+=(--ro-bind "$d" "$d"); done \
+  < <(for p in "$PWD"/.lake/packages "$PWD"/.lake/packages/*; do [ -L "$p" ] && readlink -f "$p"; done | sort -u)
+args=(); done=0
+for a in "$@"; do
+  if [[ $done == 0 && $a == "--" ]]; then args+=("${binds[@]}"); done=1; fi
+  args+=("$a")
+done
+exec /usr/bin/bwrap "${args[@]}"
