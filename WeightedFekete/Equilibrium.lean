@@ -8,7 +8,7 @@ module
 public import WeightedFekete.Asymptotics
 public import WeightedFekete.Damping
 public import WeightedFekete.EquilibriumMeasure
-import Mathlib.Analysis.SpecialFunctions.JapaneseBracket
+import TauCeti.MeasureTheory.Integral.Exp.Decay
 
 /-!
 # Convergence of Fekete measures to the equilibrium measure
@@ -25,6 +25,11 @@ which is `o(n)` by Lemma 2.10 (ii), and `𝐊ₙ(y, y) / n → ΔQ(y)` in the in
 In the estimate of the differences the two cases are: `a` within `δ` of the support of `f`, hence
 far from the boundary of the droplet, where the damping is centred at `a`; and `a` farther from the
 support, where `|𝐊ₙ(a, y)| = |𝐊ₙ(y, a)|` and the damping is centred at `y`.
+
+This gives the convergence for continuous functions with compact support in the interior of the
+droplet. The equilibrium measure is a probability measure which does not charge the boundary of
+the droplet, and all the counting measures have mass `1`; a cut-off function with compact support
+in the interior therefore gives the convergence for all bounded continuous functions.
 -/
 
 @[expose] public section
@@ -36,44 +41,23 @@ namespace WeightedFekete
 
 /-! ### The exponential kernel -/
 
-/-- `e^{-|y|}` is integrable on the plane. -/
-private lemma integrable_exp_neg_norm : Integrable fun y : ℂ ↦ Real.exp (-‖y‖) := by
-  have h := integrable_one_add_norm (E := ℂ) (μ := volume) (r := 3)
-    (by rw [Complex.finrank_real_complex]; norm_num)
-  refine (h.const_mul 27).mono' (by fun_prop) (ae_of_all _ fun y ↦ ?_)
-  have hy : (0 : ℝ) < 1 + ‖y‖ := by positivity
-  rw [Real.norm_of_nonneg (Real.exp_pos _).le, Real.rpow_neg hy.le, Real.exp_neg,
-    ← div_eq_mul_inv, le_div_iff₀ (by positivity), ← div_eq_inv_mul,
-    div_le_iff₀ (Real.exp_pos _)]
-  have h1 := Real.add_one_le_exp (‖y‖ / 3)
-  have h2 : (‖y‖ / 3 + 1) ^ 3 ≤ Real.exp ‖y‖ := by
-    refine (pow_le_pow_left₀ (by positivity) h1 3).trans_eq ?_
-    rw [← Real.exp_natCast_mul]
-    ring_nf
-  have h3 : (1 + ‖y‖) ^ (3 : ℝ) = (1 + ‖y‖) ^ 3 := by
-    exact_mod_cast Real.rpow_natCast (1 + ‖y‖) 3
-  rw [h3]
-  have h4 : (1 + ‖y‖) ^ 3 ≤ (3 * (‖y‖ / 3 + 1)) ^ 3 :=
-    pow_le_pow_left₀ hy.le (by linarith [norm_nonneg y]) 3
-  rw [mul_pow] at h4
-  linarith
-
 /-- The exponential kernel `e^{-b|a-y|}` is integrable. -/
 private lemma integrable_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (a : ℂ) :
     Integrable fun y : ℂ ↦ Real.exp (-(b * dist a y)) := by
-  have h := (integrable_exp_neg_norm.comp_smul hb.ne').comp_sub_left a
-  refine h.congr (ae_of_all _ fun y ↦ ?_)
-  simp only [norm_smul, Real.norm_of_nonneg hb.le, dist_eq_norm]
+  simpa only [dist_eq_norm] using
+    (TauCeti.integrable_exp_neg_mul_norm (volume : Measure ℂ) hb).comp_sub_left a
 
-/-- Scaling: the integral of `e^{-b|a-y|}` is `b⁻²` times that of `e^{-|y|}`. -/
+/-- The integral of `e^{-b|a-y|}` for the normalized area measure is `2 / b²`. -/
 private lemma integral_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (a : ℂ) :
-    ∫ y : ℂ, Real.exp (-(b * dist a y)) = (∫ y : ℂ, Real.exp (-‖y‖)) / b ^ 2 := by
-  have h1 : ∫ y : ℂ, Real.exp (-(b * dist a y)) = ∫ y : ℂ, Real.exp (-‖b • (a - y)‖) :=
-    integral_congr_ae (ae_of_all _ fun y ↦ by
-      simp only [norm_smul, Real.norm_of_nonneg hb.le, dist_eq_norm])
-  rw [h1, integral_sub_left_eq_self (fun y ↦ Real.exp (-‖b • y‖)) volume a,
-    Measure.integral_comp_smul volume (fun y : ℂ ↦ Real.exp (-‖y‖)) b,
-    Complex.finrank_real_complex, abs_of_pos (by positivity), smul_eq_mul, inv_mul_eq_div]
+    ∫ y, Real.exp (-(b * dist a y)) ∂areaMeasure = 2 / b ^ 2 := by
+  have h : ∫ y : ℂ, Real.exp (-(b * dist a y)) = ∫ y : ℂ, Real.exp (-b * ‖y‖ ^ (1 : ℝ)) := by
+    rw [← integral_sub_left_eq_self (fun y : ℂ ↦ Real.exp (-b * ‖y‖ ^ (1 : ℝ))) volume a]
+    simp only [Real.rpow_one, dist_eq_norm, neg_mul]
+  have hΓ : Real.Gamma (2 / 1 + 1) = 2 := by
+    rw [div_one, Real.Gamma_add_one two_ne_zero, Real.Gamma_two, mul_one]
+  rw [integral_areaMeasure, h, Complex.integral_exp_neg_mul_rpow le_rfl hb, hΓ, div_one,
+    Real.rpow_neg hb.le, Real.rpow_two]
+  field_simp
 
 namespace IsAdmissible
 
@@ -82,14 +66,14 @@ variable {Q : ℂ → WithTop ℝ}
 /-! ### Convergence in the interior of the droplet -/
 
 /-- The gap weight is nonnegative. -/
-private lemma gapWeight_nonneg_aux (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
+private lemma gapWeight_nonneg (t : ℝ) (z : ℂ) : 0 ≤ gapWeight Q t z := by
   unfold gapWeight
   split_ifs
   · exact le_rfl
   · exact (Real.exp_pos _).le
 
 /-- The gap weight is at most `1`, since `Q̂ ≤ Q`. -/
-private lemma gapWeight_le_one_aux (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
+private lemma gapWeight_le_one (hQ : IsAdmissible Q) {t : ℝ} (ht : 0 ≤ t) (z : ℂ) :
     gapWeight Q t z ≤ 1 := by
   unfold gapWeight
   split_ifs with h
@@ -119,17 +103,14 @@ private lemma exists_coupling (hQ : IsAdmissible Q) {n : ℕ} (hn : 0 < n) {F : 
       kernel areaMeasure (weightedPoly Q n) a y * l a y
     rw [hH.conj_kernel, mul_comm]
   · have h1 : ‖l a y‖ ≤ 1 :=
-      (hbound a ha y).trans (gapWeight_le_one_aux hQ (by positivity) y)
+      (hbound a ha y).trans (gapWeight_le_one hQ (by positivity) y)
     rw [norm_mul, RCLike.norm_conj, corrKernel, corrKernel, ← hH.conj_kernel a y,
       RCLike.norm_conj]
     exact mul_le_of_le_one_left (norm_nonneg _) h1
 
 /-- The droplet is not the whole plane. -/
-private lemma nonempty_compl_droplet (hQ : IsAdmissible Q) : (droplet Q)ᶜ.Nonempty := by
-  rw [nonempty_compl]
-  intro h
-  have : Bornology.IsBounded (univ : Set ℂ) := h ▸ hQ.isBounded_droplet
-  exact NormedSpace.unbounded_univ ℝ ℂ this
+private lemma nonempty_compl_droplet (hQ : IsAdmissible Q) : (droplet Q)ᶜ.Nonempty :=
+  nonempty_compl.2 hQ.isCompact_droplet.ne_univ
 
 /-- `n e^{-b√n} → 0`. -/
 private lemma tendsto_natCast_mul_exp_neg_sqrt {b : ℝ} (hb : 0 < b) :
@@ -141,7 +122,7 @@ private lemma tendsto_natCast_mul_exp_neg_sqrt {b : ℝ} (hb : 0 < b) :
 
 /-- The elementary inequality behind the estimate of `|f(a) - f(y)| |𝐊ₙ(a, y)|` when `a` is far
 from the boundary of the droplet. -/
-private lemma mul_le_of_kernel_le {C n c d D g δ η ε B Δ k : ℝ} (hC : 0 ≤ C) (hn : 0 ≤ n)
+private lemma mul_le_of_le_exp_min {C n c d D g δ η ε B Δ k : ℝ} (hC : 0 ≤ C) (hn : 0 ≤ n)
     (hc : 0 < c) (hd : 0 ≤ d) (hg0 : 0 ≤ g) (hg1 : g ≤ 1) (hε : 0 ≤ ε) (hB : 0 ≤ B)
     (hη : 0 ≤ η) (hk : k ≤ C * n * Real.exp (-(c * √n * min d D)) * g) (hD : δ ≤ D) (hΔ0 : 0 ≤ Δ)
     (hΔ : Δ ≤ ε + 2 * B) (hΔη : d < η → Δ ≤ ε) :
@@ -188,7 +169,7 @@ private lemma mul_le_of_kernel_le {C n c d D g δ η ε B Δ k : ℝ} (hC : 0 �
     (mul_le_mul_of_nonneg_right hΔ (Real.exp_pos _).le) hg0
 
 /-- The estimate of `∫ |f(a) - f(y)| |𝐊ₙ(a, y)|` when `a` is far from the support of `f`. -/
-private lemma integral_le_of_notMem_cthickening (hQ : IsAdmissible Q) {f : ℂ → ℝ}
+private lemma integral_abs_sub_mul_norm_kernel_le_of_notMem (hQ : IsAdmissible Q) {f : ℂ → ℝ}
     (hf : Continuous f) (hfs : HasCompactSupport f) (hsub : tsupport f ⊆ interior (droplet Q))
     {c C δ : ℝ} {n : ℕ} (hc : 0 ≤ c) (hC : 0 ≤ C) (hn : 1 ≤ n) {a : ℂ}
     (hK : ∀ z ∈ droplet Q, ∀ w, ‖corrKernel Q n z w‖ ≤
@@ -219,7 +200,7 @@ private lemma integral_le_of_notMem_cthickening (hQ : IsAdmissible Q) {f : ℂ �
     have h2 : δ ≤ min (dist y a) (infDist y (droplet Q)ᶜ) := by
       refine le_min (not_lt.1 fun h ↦ ha ?_) (hfar y (self_subset_cthickening _ hy))
       exact mem_cthickening_of_dist_le a y δ _ hy (by rw [dist_comm]; exact h.le)
-    have hg1 := gapWeight_le_one_aux hQ (show (0 : ℝ) ≤ n / 2 by positivity) a
+    have hg1 := gapWeight_le_one hQ (show (0 : ℝ) ≤ n / 2 by positivity) a
     refine (mul_le_of_le_one_right (by positivity) hg1).trans ?_
     refine mul_le_mul_of_nonneg_left (Real.exp_le_exp.2 (neg_le_neg ?_)) (by positivity)
     have := mul_le_mul_of_nonneg_left h2 (show 0 ≤ c * √n by positivity)
@@ -235,7 +216,7 @@ private lemma integral_le_of_le_exp_add {F g : ℂ → ℝ} {a : ℂ} {c C n e�
     (hgi : Integrable g areaMeasure) (hgle : ∫ y, g y ∂areaMeasure ≤ G)
     (h : ∀ y, F y ≤ C * n * (e₁ * Real.exp (-(c * √n / 2 * dist a y)) + e₂ * g y)) :
     ∫ y, F y ∂areaMeasure ≤
-      C * (Real.pi⁻¹ * (4 * (∫ y : ℂ, Real.exp (-‖y‖)) / c ^ 2)) * e₁ + e₂ * G * C * n := by
+      C * (8 / c ^ 2) * e₁ + e₂ * G * C * n := by
   have hb0 : 0 < c * √n / 2 := by
     have := Real.sqrt_pos.2 hn
     positivity
@@ -244,10 +225,8 @@ private lemma integral_le_of_le_exp_add {F g : ℂ → ℝ} {a : ℂ} {c C n e�
   refine (integral_mono_of_nonneg (ae_of_all _ hF0)
     (((hei.const_mul e₁).add (hgi.const_mul e₂)).const_mul (C * n)) (ae_of_all _ h)).trans ?_
   have hval : C * n * (e₁ * ∫ y, Real.exp (-(c * √n / 2 * dist a y)) ∂areaMeasure) =
-      C * (Real.pi⁻¹ * (4 * (∫ y : ℂ, Real.exp (-‖y‖)) / c ^ 2)) * e₁ := by
-    have := Real.pi_pos
-    rw [integral_areaMeasure, integral_exp_neg_mul_dist hb0, div_pow, mul_pow,
-      Real.sq_sqrt hn.le]
+      C * (8 / c ^ 2) * e₁ := by
+    rw [integral_exp_neg_mul_dist hb0, div_pow, mul_pow, Real.sq_sqrt hn.le]
     field_simp
     ring
   have h2 : C * n * (e₂ * ∫ y, g y ∂areaMeasure) ≤ e₂ * G * C * n := by
@@ -263,8 +242,35 @@ private lemma integral_le_of_le_exp_add {F g : ℂ → ℝ} {a : ℂ} {c C n e�
   rw [hsplit, hval]
   exact add_le_add le_rfl h2
 
+/-- The integrand `|f(a) - f(y)| |𝐊ₙ(a, y)|` is integrable for bounded `f`. -/
+private lemma integrable_abs_sub_mul_norm_kernel (hQ : IsAdmissible Q) {f : ℂ → ℝ}
+    (hf : Continuous f) {B : ℝ} (hB : ∀ y, ‖f y‖ ≤ B) {n : ℕ} (hn : 2 ≤ n) (a : ℂ) :
+    Integrable (fun y ↦ |f a - f y| * ‖corrKernel Q n a y‖) areaMeasure := by
+  have hn2 : (2 : ℝ) ≤ n := by exact_mod_cast hn
+  have hH := hQ.isL2Space_weightedPoly (show (0 : ℝ) < n by linarith)
+  obtain ⟨C, hC, hbd⟩ := hQ.lemma2_10_i one_pos
+  obtain ⟨G, hG⟩ := hQ.exists_integral_gapWeight_le
+  have hKm : AEStronglyMeasurable (fun y ↦ corrKernel Q n a y) areaMeasure := by
+    have h1 := (hH.memLp _ (hH.kernel_mem a)).aestronglyMeasurable
+    refine (Complex.continuous_conj.comp_aestronglyMeasurable h1).congr (ae_of_all _ fun y ↦ ?_)
+    exact hH.conj_kernel y a
+  have hgi : Integrable (fun y ↦ 2 * B * (C * n) * gapWeight Q (n / 2) y) areaMeasure :=
+    (hG (n / 2) (by linarith)).1.const_mul _
+  refine hgi.mono' ((continuous_const.sub hf).abs.aestronglyMeasurable.mul hKm.norm)
+    (ae_of_all _ fun y ↦ ?_)
+  rw [norm_mul, norm_norm, Real.norm_eq_abs, abs_abs, mul_assoc (2 * B)]
+  have hB0 : 0 ≤ B := (norm_nonneg _).trans (hB 0)
+  refine mul_le_mul ?_ ?_ (norm_nonneg _) (by positivity)
+  · have h1 := (norm_sub_le (f a) (f y)).trans (add_le_add (hB a) (hB y))
+    rw [Real.norm_eq_abs] at h1
+    linarith
+  · refine (hbd n (by linarith) a y).trans ?_
+    have h1 := gapWeight_le_one hQ (show (0 : ℝ) ≤ n / 2 by positivity) a
+    have h2 := gapWeight_nonneg (Q := Q) (n / 2) y
+    exact mul_le_mul_of_nonneg_right (mul_le_of_le_one_right (by positivity) h1) h2
+
 /-- The differences `∑ f(a) - ∫ f 𝐊ₙ(y, y)` are `o(n)`: Lemma 2.10 (ii) and uniform continuity. -/
-private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : ℂ → ℝ}
+private lemma eventually_integral_abs_sub_mul_norm_kernel_le (hQ : IsAdmissible Q) {f : ℂ → ℝ}
     (hf : Continuous f) (hfs : HasCompactSupport f) (hsub : tsupport f ⊆ interior (droplet Q))
     {ε : ℝ} (hε : 0 < ε) : ∀ᶠ n : ℕ in atTop, ∀ a ∈ droplet Q,
       ∫ y, |f a - f y| * ‖corrKernel Q n a y‖ ∂areaMeasure ≤ ε := by
@@ -272,7 +278,7 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
   obtain ⟨G, hG⟩ := hQ.exists_integral_gapWeight_le
   obtain ⟨B, hB⟩ := hfs.exists_bound_of_continuous hf
   have hB0 : 0 ≤ B := (norm_nonneg _).trans (hB 0)
-  have hG0 : 0 ≤ G := (integral_nonneg fun z ↦ gapWeight_nonneg_aux 1 z).trans (hG 1 le_rfl).2
+  have hG0 : 0 ≤ G := (integral_nonneg fun z ↦ gapWeight_nonneg 1 z).trans (hG 1 le_rfl).2
   obtain ⟨δ', hδ', hthick⟩ := IsCompact.exists_cthickening_subset_open hfs isOpen_interior hsub
   set δ := δ' / 2 with hδdef
   have hδ : 0 < δ := half_pos hδ'
@@ -284,10 +290,7 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
       mem_cthickening_of_dist_le y a δ _ ha (by rw [dist_comm]; exact h.le)
     have h2 := cthickening_cthickening_subset hδ.le hδ.le (tsupport f) h1
     rwa [hδdef, add_halves] at h2
-  set J := ∫ y : ℂ, Real.exp (-‖y‖) with hJ
-  have := Real.pi_pos
-  have : 0 ≤ J := integral_nonneg fun _ ↦ (Real.exp_pos _).le
-  set A := C * (Real.pi⁻¹ * (4 * J / c ^ 2)) with hA
+  set A := C * (8 / c ^ 2) with hA
   have hA0 : 0 ≤ A := by positivity
   set ε' := ε / (2 * (A + 1)) with hε'
   have hε'0 : 0 < ε' := by positivity
@@ -317,8 +320,8 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
   have hn0 : (0 : ℝ) < n := by linarith
   obtain ⟨hgi, hgle⟩ := hG (n / 2) (by linarith)
   set g := gapWeight Q (n / 2)
-  have hg0 : ∀ y, 0 ≤ g y := gapWeight_nonneg_aux _
-  have hg1 : ∀ y, g y ≤ 1 := gapWeight_le_one_aux hQ (by positivity)
+  have hg0 : ∀ y, 0 ≤ g y := gapWeight_nonneg _
+  have hg1 : ∀ y, g y ≤ 1 := gapWeight_le_one hQ (by positivity)
   have hK : ∀ z ∈ droplet Q, ∀ y, ‖corrKernel Q n z y‖ ≤
       C * n * Real.exp (-(c * √n * min (dist z y) (infDist z (droplet Q)ᶜ))) * g y :=
     fun z hz y ↦ hdamp n (by linarith) z hz y
@@ -326,7 +329,7 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
   have hGn : 0 ≤ (ε' + 2 * B) * G * C * (n * Real.exp (-(c * δ * √n))) := by positivity
   by_cases hac : a ∈ cthickening δ (tsupport f)
   swap
-  · refine (integral_le_of_notMem_cthickening hQ hf hfs hsub hc.le hC.le (by linarith)
+  · refine (integral_abs_sub_mul_norm_kernel_le_of_notMem hQ hf hfs hsub hc.le hC.le (by linarith)
       (hK := hdamp n (by linarith)) hfar hac).trans ?_
     rw [← hI, hR]
     have h2 : 0 ≤ A * (ε' + 2 * B * Real.exp (-(c * η / 2 * √n))) := by positivity
@@ -340,7 +343,7 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
       have h3 := (norm_sub_le (f a) (f y)).trans (add_le_add (hB a) (hB y))
       rw [Real.norm_eq_abs] at h3
       linarith
-    refine mul_le_of_kernel_le hC.le hn0.le hc dist_nonneg (hg0 y) (hg1 y) hε'0.le hB0 hη0.le
+    refine mul_le_of_le_exp_min hC.le hn0.le hc dist_nonneg (hg0 y) (hg1 y) hε'0.le hB0 hη0.le
       (hK a ha y) (hfar a hac) (abs_nonneg _) hdiff fun h ↦ ?_
     have := huc' (a := a) (b := y) (h.trans_le (min_le_left _ _))
     rw [Real.dist_eq] at this
@@ -348,7 +351,7 @@ private lemma eventually_integral_sub_mul_kernel_le (hQ : IsAdmissible Q) {f : �
   refine (integral_le_of_le_exp_add hc hC.le hn0 (by positivity : 0 ≤ e2) (fun y ↦ mul_nonneg
     (abs_nonneg _) (norm_nonneg _)) hgi hgle
     h1).trans ?_
-  rw [hR, ← hJ, ← hA, he2]
+  rw [hR, ← hA, he2]
   linear_combination hIn
 
 /-- The diagonal of the kernel: `∫ f 𝐊ₙ(y, y) dA / n → ∫ f dσ`. -/
@@ -392,8 +395,8 @@ private lemma tendsto_integral_mul_kernel_diag (hQ : IsAdmissible Q) {f : ℂ �
     have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
     have h1 : ‖corrKernel Q n y y‖ ≤ C * n := by
       refine (hb n (by exact_mod_cast hn) y y).trans ?_
-      have h2 := gapWeight_le_one_aux hQ (show (0 : ℝ) ≤ n / 2 by positivity) y
-      have h3 := gapWeight_nonneg_aux (Q := Q) (n / 2) y
+      have h2 := gapWeight_le_one hQ (show (0 : ℝ) ≤ n / 2 by positivity) y
+      have h3 := gapWeight_nonneg (Q := Q) (n / 2) y
       exact (mul_le_of_le_one_right (mul_nonneg (by positivity) h3) h2).trans
         (mul_le_of_le_one_right (by positivity) h2)
     rw [norm_mul, norm_mul, norm_inv, Complex.norm_natCast, Complex.norm_real, mul_comm C]
@@ -429,8 +432,8 @@ private lemma tendsto_integral_mul_kernel_diag (hQ : IsAdmissible Q) {f : ℂ �
     have h4 : (n : ℝ)⁻¹ * ‖corrKernel Q n y y‖ - lap Q y =
         (n : ℝ)⁻¹ * (‖corrKernel Q n y y‖ - n * lap Q y) := by
       rw [mul_sub, inv_mul_cancel_left₀ hn0.ne']
-    simp only [dist_self, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, mul_zero,
-      zero_div, neg_zero, Real.exp_zero, mul_one] at h3
+    simp only [dist_self, zero_pow two_ne_zero, mul_zero, zero_div, neg_zero, Real.exp_zero,
+      mul_one] at h3
     rw [Real.dist_eq, h4, abs_mul, abs_of_pos (inv_pos.2 hn0), inv_mul_lt_iff₀ hn0]
     have := mul_pos hη hn0
     linarith
@@ -449,11 +452,10 @@ private theorem tendsto_sum_of_tsupport_subset_interior (hQ : IsAdmissible Q)
   have hdiff : Tendsto (fun n : ℕ ↦ (((n : ℝ)⁻¹ * ∑ z ∈ F n, f z : ℝ) : ℂ) -
       ∫ y, (f y : ℂ) * ((n : ℂ)⁻¹ * corrKernel Q n y y) ∂areaMeasure) atTop (𝓝 0) := by
     refine Metric.tendsto_nhds.2 fun ε hε ↦ ?_
-    filter_upwards [eventually_integral_sub_mul_kernel_le hQ hf hfs hsub (half_pos hε),
+    filter_upwards [eventually_integral_abs_sub_mul_norm_kernel_le hQ hf hfs hsub (half_pos hε),
       eventually_ge_atTop 2] with n h1 hn2
     have hn : 0 < n := by lia
     have hn0 : (0 : ℝ) < n := Nat.cast_pos.2 hn
-    have hH := hQ.isL2Space_weightedPoly hn0
     obtain ⟨w, hw, hsum, hle⟩ := exists_coupling hQ hn (hF n)
     obtain ⟨B, hB⟩ := hfs.exists_bound_of_continuous hf
     have hfw : ∀ a ∈ F n, Integrable (fun y ↦ (f y : ℂ) * w a y) areaMeasure := fun a ha ↦
@@ -477,32 +479,7 @@ private theorem tendsto_sum_of_tsupport_subset_interior (hQ : IsAdmissible Q)
         ∫ y, (f y : ℂ) * w a y ∂areaMeasure‖ ≤ ε / 2 := by
       intro a ha
       have haS := hQ.theorem1_1_subset (hF n) ha
-      have hKi : Integrable (fun y ↦ |f a - f y| * ‖corrKernel Q n a y‖) areaMeasure := by
-        obtain ⟨C, hC, hbd⟩ := hQ.lemma2_10_i one_pos
-        obtain ⟨G, hG⟩ := hQ.exists_integral_gapWeight_le
-        have hn1 : (1 : ℝ) ≤ n := by exact_mod_cast hn
-        have hKm : AEStronglyMeasurable (fun y ↦ corrKernel Q n a y) areaMeasure := by
-          have h5 := (hH.memLp _ (hH.kernel_mem a)).aestronglyMeasurable
-          refine (Complex.continuous_conj.comp_aestronglyMeasurable h5).congr
-            (ae_of_all _ fun y ↦ ?_)
-          exact hH.conj_kernel y a
-        have hn2' : (2 : ℝ) ≤ n := by exact_mod_cast hn2
-        have hgi2 : Integrable (fun y ↦ 2 * B * (C * n) * gapWeight Q (n / 2) y) areaMeasure :=
-          (hG (n / 2) (by linarith)).1.const_mul _
-        refine hgi2.mono' ((continuous_const.sub hf).abs.aestronglyMeasurable.mul hKm.norm)
-          (ae_of_all _ fun y ↦ ?_)
-        rw [norm_mul, norm_norm, Real.norm_eq_abs, abs_abs, mul_assoc (2 * B)]
-        refine mul_le_mul ?_ ?_ (norm_nonneg _) ?_
-        · have h6 := (norm_sub_le (f a) (f y)).trans (add_le_add (hB a) (hB y))
-          rw [Real.norm_eq_abs] at h6
-          linarith
-        · refine (hbd n hn1 a y).trans ?_
-          have h6 := gapWeight_le_one_aux hQ (show (0 : ℝ) ≤ n / 2 by positivity) a
-          have h7 := gapWeight_nonneg_aux (Q := Q) (n / 2) y
-          exact mul_le_mul_of_nonneg_right
-            (mul_le_of_le_one_right (by positivity) h6) h7
-        · have := (norm_nonneg _).trans (hB 0)
-          positivity
+      have hKi := integrable_abs_sub_mul_norm_kernel hQ hf hB (by exact_mod_cast hn2) a
       rw [← integral_sub (hfaw a ha) (hfw a ha)]
       refine (norm_integral_le_of_norm_le hKi (ae_of_all _ fun y ↦ ?_)).trans (h1 a haS)
       rw [← sub_mul, norm_mul, ← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]

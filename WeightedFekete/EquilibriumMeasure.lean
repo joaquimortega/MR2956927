@@ -8,12 +8,13 @@ module
 public import WeightedFekete.Local
 import AnalysisToolkit.Complex.Polar
 import AnalysisToolkit.Complex.Wirtinger.Laplacian
-import Mathlib.Analysis.Calculus.DerivativeTest
 import Mathlib.Analysis.Calculus.Rademacher
 import Mathlib.Analysis.SpecialFunctions.SmoothTransition
 import Mathlib.MeasureTheory.Covering.BesicovitchVectorSpace
+import TauCeti.Analysis.Calculus.DerivativeTest
 import TauCeti.Analysis.InnerProductSpace.Harmonic.MeanValue.Basic
 import TauCeti.Analysis.InnerProductSpace.Harmonic.Subharmonic
+import TauCeti.Analysis.InnerProductSpace.Laplacian.LocalExtr
 import TauCeti.Analysis.PDE.PoissonIntegral.Ball
 
 /-!
@@ -30,8 +31,12 @@ None of this involves Fekete sets.
   regularizations, which are subharmonic, and their derivatives are uniformly Lipschitz. The
   limit is taken along an ultrafilter.
 * `ΔQ̂ = ΔQ` a.e. on `S` uses Rademacher's theorem and density points of `S`.
-* In the computation of the total mass the cut-off is `g(log max(|z|², 1) / L)`; the integral of
-  `log⁺ |z|² ∂∂̄χ` is exactly `1`.
+* In `integral_equilibriumPotential_mul_ddbar` one integrates by parts twice. No cut-off is needed
+  in the second integration: the derivative `∂ᵥQ̂` is Lipschitz on the whole plane, and Mathlib's
+  integration by parts for Lipschitz functions (`LipschitzWith.integral_lineDeriv_mul_eq`) asks
+  for compact support of one factor only, here the test function.
+* In the computation of the total mass the cut-off is `g(log max(|z|², 1) / L)`, with
+  `g x = Real.smoothTransition (2 - x)`; the integral of `log⁺ |z|² ∂∂̄χ` is exactly `1`.
 * The boundary of the droplet has no area, because `S` is porous at every boundary point.
 * The porosity is obtained from a maximum principle for `Q - Q̂ - (c/2) |z - z₂|²` on the closure
   of `D(z₂, r/2) ∖ S`, where `ΔQ ≥ c`, and from the second derivative test.
@@ -56,17 +61,6 @@ lemma integral_areaMeasure (f : ℂ → ℝ) :
 
 /-! ### Second derivatives -/
 
-/-- The second derivative is nonpositive at a local maximum. -/
-private lemma deriv_deriv_nonpos_of_isLocalMax {f : ℝ → ℝ} {x : ℝ} (h : IsLocalMax f x)
-    (hc : ContinuousAt f x) : deriv (deriv f) x ≤ 0 := by
-  by_contra hpos
-  have hmin := isLocalMin_of_deriv_deriv_pos (not_le.1 hpos) h.deriv_eq_zero hc
-  have heq : f =ᶠ[𝓝 x] fun _ ↦ f x := by
-    filter_upwards [h, hmin] with y h1 h2 using le_antisymm h1 h2
-  have h2 := heq.deriv.deriv_eq
-  simp only [deriv_const'] at h2
-  exact hpos h2.le
-
 /-- The derivative of the line `s ↦ z + s v`. -/
 private lemma hasDerivAt_line (z v : ℂ) (t : ℝ) :
     HasDerivAt (fun s : ℝ ↦ z + s • v) v t := by
@@ -80,28 +74,6 @@ private lemma hasDerivAt_fderiv_line {f : ℂ → ℝ} {z : ℂ} {B : ℂ →L[�
   have h2 : HasDerivAt (fun t : ℝ ↦ fderiv ℝ f (z + t • w)) (B w) 0 :=
     h1.comp_hasDerivAt (0 : ℝ) (hasDerivAt_line z w 0)
   exact (ContinuousLinearMap.apply ℝ ℝ v).hasFDerivAt.comp_hasDerivAt (0 : ℝ) h2
-
-/-- The Hessian is nonpositive at a local maximum. -/
-private lemma fderiv_fderiv_apply_le_of_isLocalMax {g : ℂ → ℝ} {x : ℂ}
-    (hg : ContDiffAt ℝ 2 g x) (h : IsLocalMax g x) (v : ℂ) :
-    fderiv ℝ (fderiv ℝ g) x v v ≤ 0 := by
-  have hline : Tendsto (fun s : ℝ ↦ x + s • v) (𝓝 0) (𝓝 x) := by
-    simpa using (hasDerivAt_line x v 0).continuousAt.tendsto
-  have hev : ∀ᶠ t : ℝ in 𝓝 0, DifferentiableAt ℝ g (x + t • v) :=
-    hline.eventually ((hg.eventually (by simp)).mono fun y hy ↦ hy.differentiableAt (by norm_num))
-  have h1 : deriv (fun t : ℝ ↦ g (x + t • v)) =ᶠ[𝓝 0] fun t ↦ fderiv ℝ g (x + t • v) v := by
-    filter_upwards [hev] with t ht
-    exact (ht.hasFDerivAt.comp_hasDerivAt t (hasDerivAt_line x v t)).deriv
-  have h2 : HasDerivAt (fun t : ℝ ↦ fderiv ℝ g (x + t • v) v)
-      (fderiv ℝ (fderiv ℝ g) x v v) 0 :=
-    hasDerivAt_fderiv_line (differentiableAt_fderiv_of_contDiffAt hg).hasFDerivAt v v
-  have hmax : IsLocalMax (fun t : ℝ ↦ g (x + t • v)) 0 := by
-    have := hline.eventually (show ∀ᶠ y in 𝓝 x, g y ≤ g x from h)
-    simpa [IsLocalMax, IsMaxFilter] using this
-  have hc : ContinuousAt (fun t : ℝ ↦ g (x + t • v)) 0 :=
-    (hev.self_of_nhds.hasFDerivAt.comp_hasDerivAt (0 : ℝ) (hasDerivAt_line x v 0)).continuousAt
-  have := deriv_deriv_nonpos_of_isLocalMax hmax hc
-  rwa [h1.deriv_eq, h2.deriv] at this
 
 /-- `∂∂̄` is a quarter of the trace of the second derivative. -/
 private lemma ddbar_eq_fderiv_fderiv (g : ℂ → ℝ) (z : ℂ) :
@@ -164,9 +136,8 @@ private lemma norm_fderiv_fderiv_le {f : ℂ → ℝ} (hf : ContDiff ℝ 2 f) {r
       ring
     have hmax : IsLocalMax φ 0 := by
       have hsmall : ∀ᶠ t : ℝ in 𝓝 0, ‖t • v‖ ≤ r := by
-        have : Tendsto (fun t : ℝ ↦ ‖t • v‖) (𝓝 0) (𝓝 0) := by
-          simpa using ((continuous_id.smul continuous_const).norm.tendsto (0 : ℝ) :
-            Tendsto (fun t : ℝ ↦ ‖t • v‖) _ _)
+        have : Tendsto (fun t : ℝ ↦ ‖t • v‖) (𝓝 0) (𝓝 0) :=
+          (by fun_prop : Continuous fun t : ℝ ↦ ‖t • v‖).tendsto' 0 0 (by simp)
         exact this.eventually_le_const hr
       filter_upwards [hsmall] with t ht
       have h4 := h2 z _ ht
@@ -178,7 +149,7 @@ private lemma norm_fderiv_fderiv_le {f : ℂ → ℝ} (hf : ContDiff ℝ 2 f) {r
     have hc : ContinuousAt φ 0 := by
       have := hf.continuous
       exact (by fun_prop : Continuous φ).continuousAt
-    have h4 := deriv_deriv_nonpos_of_isLocalMax hmax hc
+    have h4 := TauCeti.deriv_deriv_nonpos_of_isLocalMax hc hmax
     rw [h3.deriv] at h4
     linarith
   have htr : 0 ≤ B 1 1 + B Complex.I Complex.I := by
@@ -345,27 +316,13 @@ private lemma step_of_le {x : ℝ} (h : x ≤ 1) : step x = 1 :=
 private lemma step_of_ge {x : ℝ} (h : 2 ≤ x) : step x = 0 :=
   Real.smoothTransition.zero_of_nonpos (by linarith)
 
-/-- The derivative vanishes on a closed left ray where the function is constant. -/
-private lemma deriv_eq_zero_of_eqOn_Iic {f : ℝ → ℝ} (hf : Continuous (deriv f)) {a c : ℝ}
-    (h : ∀ x ≤ a, f x = c) : ∀ x ≤ a, deriv f x = 0 := by
-  have h1 : EqOn (deriv f) 0 (Iio a) := fun x hx ↦ by
-    have : f =ᶠ[𝓝 x] fun _ ↦ c := by
-      filter_upwards [Iio_mem_nhds hx] with y hy using h y (le_of_lt hy)
-    rw [this.deriv_eq, deriv_const, Pi.zero_apply]
-  have h2 := h1.closure hf continuous_const
-  rw [closure_Iio] at h2
-  exact fun x hx ↦ h2 hx
-
-/-- The derivative vanishes on a closed right ray where the function is constant. -/
-private lemma deriv_eq_zero_of_eqOn_Ici {f : ℝ → ℝ} (hf : Continuous (deriv f)) {a c : ℝ}
-    (h : ∀ x, a ≤ x → f x = c) : ∀ x, a ≤ x → deriv f x = 0 := by
-  have h1 : EqOn (deriv f) 0 (Ioi a) := fun x hx ↦ by
-    have : f =ᶠ[𝓝 x] fun _ ↦ c := by
-      filter_upwards [Ioi_mem_nhds hx] with y hy using h y (le_of_lt hy)
-    rw [this.deriv_eq, deriv_const, Pi.zero_apply]
-  have h2 := h1.closure hf continuous_const
-  rw [closure_Ioi] at h2
-  exact fun x hx ↦ h2 hx
+/-- The derivative of a differentiable function which is constant on a set of unique
+differentiability vanishes on this set. -/
+private lemma deriv_eq_zero_of_eqOn_const {f : ℝ → ℝ} (hf : Differentiable ℝ f) {s : Set ℝ}
+    (hs : UniqueDiffOn ℝ s) {c : ℝ} (h : ∀ x ∈ s, f x = c) : ∀ x ∈ s, deriv f x = 0 := by
+  intro x hx
+  rw [← (hf x).derivWithin (hs x hx), derivWithin_congr h (h x hx), derivWithin_fun_const,
+    Pi.zero_apply]
 
 /-- The derivative of the step is of class `C¹`. -/
 private lemma contDiff_deriv_step : ContDiff ℝ 1 (deriv step) :=
@@ -377,30 +334,32 @@ private lemma continuous_deriv_deriv_step : Continuous (deriv (deriv step)) :=
 
 /-- `g'` vanishes on `(-∞, 1]`. -/
 private lemma deriv_step_of_le : ∀ x ≤ 1, deriv step x = 0 :=
-  deriv_eq_zero_of_eqOn_Iic contDiff_deriv_step.continuous fun _ h ↦ step_of_le h
+  deriv_eq_zero_of_eqOn_const (contDiff_step.differentiable (by norm_num)) (uniqueDiffOn_Iic 1)
+    fun _ h ↦ step_of_le h
 
 /-- `g'` vanishes on `[2, ∞)`. -/
 private lemma deriv_step_of_ge : ∀ x, 2 ≤ x → deriv step x = 0 :=
-  deriv_eq_zero_of_eqOn_Ici contDiff_deriv_step.continuous fun _ h ↦ step_of_ge h
+  deriv_eq_zero_of_eqOn_const (contDiff_step.differentiable (by norm_num)) (uniqueDiffOn_Ici 2)
+    fun _ h ↦ step_of_ge h
 
 /-- `g''` vanishes on `(-∞, 1]`. -/
 private lemma deriv_deriv_step_of_le : ∀ x ≤ 1, deriv (deriv step) x = 0 :=
-  deriv_eq_zero_of_eqOn_Iic continuous_deriv_deriv_step deriv_step_of_le
+  deriv_eq_zero_of_eqOn_const (contDiff_deriv_step.differentiable one_ne_zero)
+    (uniqueDiffOn_Iic 1) deriv_step_of_le
 
 /-- `g''` vanishes on `[2, ∞)`. -/
 private lemma deriv_deriv_step_of_ge : ∀ x, 2 ≤ x → deriv (deriv step) x = 0 :=
-  deriv_eq_zero_of_eqOn_Ici continuous_deriv_deriv_step deriv_step_of_ge
+  deriv_eq_zero_of_eqOn_const (contDiff_deriv_step.differentiable one_ne_zero)
+    (uniqueDiffOn_Ici 2) deriv_step_of_ge
 
 /-- `g''` is bounded. -/
 private lemma exists_abs_deriv_deriv_step_le : ∃ M, ∀ x, |deriv (deriv step) x| ≤ M := by
-  obtain ⟨M, hM⟩ := (isCompact_Icc (a := (1 : ℝ)) (b := 2)).exists_bound_of_continuousOn
-    continuous_deriv_deriv_step.continuousOn
-  refine ⟨max M 0, fun x ↦ ?_⟩
-  rcases le_or_gt x 1 with h1 | h1
-  · simp [deriv_deriv_step_of_le x h1]
-  rcases le_or_gt 2 x with h2 | h2
-  · simp [deriv_deriv_step_of_ge x h2]
-  exact (hM x ⟨h1.le, h2.le⟩).trans (le_max_left _ _)
+  have hs : HasCompactSupport (deriv (deriv step)) := by
+    refine HasCompactSupport.intro (isCompact_Icc (a := (1 : ℝ)) (b := 2)) fun x hx ↦ ?_
+    rcases not_and_or.1 hx with h | h
+    · exact deriv_deriv_step_of_le x (le_of_not_ge h)
+    · exact deriv_deriv_step_of_ge x (le_of_not_ge h)
+  exact hs.exists_bound_of_continuous continuous_deriv_deriv_step
 
 /-- `t ↦ step (log⁺ t / L)`. -/
 private noncomputable def radialCut (L t : ℝ) : ℝ := step (Real.log (max t 1) / L)
@@ -434,7 +393,7 @@ private lemma contDiff_radialCut {L : ℝ} (hL : 0 < L) : ContDiff ℝ 2 (radial
     ((Real.contDiffAt_log.2 (zero_lt_one.trans h1).ne').div_const L)
 
 /-- The radial Laplacian of the cut-off. -/
-private lemma deriv_radialCut_add {L : ℝ} (hL : 0 < L) (t : ℝ) (ht : 0 ≤ t) :
+private lemma deriv_radialCut_add_mul_deriv_deriv {L : ℝ} (hL : 0 < L) (t : ℝ) (ht : 0 ≤ t) :
     deriv (radialCut L) t + t * deriv (deriv (radialCut L)) t = radialLap L t := by
   rcases lt_or_ge t (Real.exp L) with h | h
   · have h1 := radialCut_eventuallyEq_one hL h
@@ -467,7 +426,7 @@ private lemma deriv_radialCut_add {L : ℝ} (hL : 0 < L) (t : ℝ) (ht : 0 ≤ t
 private lemma ddbar_radialCut {L : ℝ} (hL : 0 < L) (z : ℂ) :
     ddbar (fun w ↦ radialCut L (‖w‖ ^ 2)) z = radialLap L (‖z‖ ^ 2) := by
   rw [ddbar_comp_norm_sq (contDiff_radialCut hL).contDiffAt,
-    deriv_radialCut_add hL _ (sq_nonneg _)]
+    deriv_radialCut_add_mul_deriv_deriv hL _ (sq_nonneg _)]
 
 /-- The Laplacian of the cut-off lives on `e^L ≤ t ≤ e^{2L}`. -/
 private lemma radialLap_eq_zero {L t : ℝ} (hL : 0 < L) (ht : 0 ≤ t)
@@ -564,6 +523,23 @@ private lemma integral_abs_radialLap_le {L M : ℝ} (hL : 0 < L)
       div_div]
     exact div_le_div_of_nonneg_right (hM _) (by positivity)
 
+/-- `e^{2L} ≤ |z|²` outside the disc of radius `e^L`. -/
+private lemma exp_two_mul_le_norm_sq {L : ℝ} {z : ℂ} (hz : Real.exp L < ‖z‖) :
+    Real.exp (2 * L) ≤ ‖z‖ ^ 2 := by
+  rw [two_mul, Real.exp_add, sq]
+  exact mul_le_mul hz.le hz.le (Real.exp_pos _).le (norm_nonneg _)
+
+/-- The cut-off has compact support. -/
+private lemma hasCompactSupport_radialCut {L : ℝ} (hL : 0 < L) :
+    HasCompactSupport fun w : ℂ ↦ radialCut L (‖w‖ ^ 2) := by
+  refine HasCompactSupport.intro (isCompact_closedBall (0 : ℂ) (Real.exp L)) fun z hz ↦ ?_
+  rw [mem_closedBall_zero_iff, not_le] at hz
+  have h2 := exp_two_mul_le_norm_sq hz
+  refine step_of_ge ((le_div_iff₀ hL).2 ?_)
+  rw [max_eq_left ((Real.one_le_exp (by linarith)).trans h2),
+    Real.le_log_iff_exp_le ((Real.exp_pos _).trans_le h2)]
+  exact h2
+
 /-- The Laplacian of the cut-off is integrable on the plane. -/
 private lemma integrable_comp_norm_sq_radialLap {L : ℝ} (hL : 0 < L) :
     Integrable fun z : ℂ ↦ radialLap L (‖z‖ ^ 2) := by
@@ -575,16 +551,8 @@ private lemma integrable_comp_norm_sq_radialLap {L : ℝ} (hL : 0 < L) :
     (contDiff_radialCut hL).comp (contDiff_norm_sq ℝ)
   have hc : Continuous fun z ↦ ddbar (fun w ↦ radialCut L (‖w‖ ^ 2)) z :=
     continuousOn_univ.1 (continuousOn_ddbar isOpen_univ hC.contDiffOn)
-  refine hc.integrable_of_hasCompactSupport (hasCompactSupport_ddbar ?_)
-  refine HasCompactSupport.intro (isCompact_closedBall (0 : ℂ) (Real.exp L)) fun z hz ↦ ?_
-  rw [mem_closedBall, dist_zero_right, not_le] at hz
-  have h2 : Real.exp (2 * L) ≤ ‖z‖ ^ 2 := by
-    rw [two_mul, Real.exp_add, sq]
-    exact mul_le_mul hz.le hz.le (Real.exp_pos _).le (norm_nonneg _)
-  refine step_of_ge ((le_div_iff₀ hL).2 ?_)
-  rw [max_eq_left ((Real.one_le_exp (by linarith)).trans h2),
-    Real.le_log_iff_exp_le ((Real.exp_pos _).trans_le h2)]
-  exact h2
+  exact hc.integrable_of_hasCompactSupport
+    (hasCompactSupport_ddbar (hasCompactSupport_radialCut hL))
 
 /-! ### The equilibrium potential -/
 
@@ -593,9 +561,9 @@ namespace IsAdmissible
 variable {Q : ℂ → WithTop ℝ}
 
 /-- On the droplet `Q` is finite and equal to `Q̂`. -/
-private lemma finitePart_eq_of_mem (hz : ℂ) (h : hz ∈ droplet Q) :
-    Q hz ≠ ⊤ ∧ finitePart Q hz = equilibriumPotential Q hz := by
-  have h' : Q hz = (equilibriumPotential Q hz : WithTop ℝ) := h
+private lemma finitePart_eq_of_mem {z : ℂ} (h : z ∈ droplet Q) :
+    Q z ≠ ⊤ ∧ finitePart Q z = equilibriumPotential Q z := by
+  have h' : Q z = (equilibriumPotential Q z : WithTop ℝ) := h
   refine ⟨h' ▸ WithTop.coe_ne_top, ?_⟩
   rw [finitePart, h', WithTop.untopD_coe]
 
@@ -608,7 +576,8 @@ lemma le_finitePart (hQ : IsAdmissible Q) {z : ℂ} (h : Q z ≠ ⊤) :
   rwa [finitePart, ← hx, WithTop.untopD_coe]
 
 /-- `Q` is smooth near the droplet, and its gradient is Lipschitz at the points of the droplet. -/
-private lemma exists_near (hQ : IsAdmissible Q) : ∃ r c M : ℝ, 0 < r ∧ 0 < c ∧ 0 ≤ M ∧
+private lemma exists_bounds_near_droplet (hQ : IsAdmissible Q) :
+    ∃ r c M : ℝ, 0 < r ∧ 0 < c ∧ 0 ≤ M ∧
     ContDiffOn ℝ 3 (finitePart Q) (thickening (4 * r) (droplet Q)) ∧
     (∀ z ∈ thickening (4 * r) (droplet Q), Q z ≠ ⊤ ∧ c ≤ lap Q z) ∧
     ∀ y ∈ droplet Q, ∀ a ∈ closedBall y r,
@@ -639,10 +608,10 @@ private lemma mem_thickening_of_dist_lt {y a : ℂ} {δ : ℝ} (hy : y ∈ dropl
   mem_thickening_iff.2 ⟨y, hy, ha⟩
 
 /-- The second differences of `Q̂` are bounded above. -/
-private lemma exists_second_difference (hQ : IsAdmissible Q) : ∃ r C : ℝ, 0 < r ∧ 0 ≤ C ∧
+private lemma exists_second_difference_le (hQ : IsAdmissible Q) : ∃ r C : ℝ, 0 < r ∧ 0 ≤ C ∧
     ∀ z h : ℂ, ‖h‖ ≤ r → equilibriumPotential Q (z + h) + equilibriumPotential Q (z - h) -
       2 * equilibriumPotential Q z ≤ C * ‖h‖ ^ 2 := by
-  obtain ⟨r, c, M, hr, -, hM, hcd, hb, hlip⟩ := exists_near hQ
+  obtain ⟨r, c, M, hr, -, hM, hcd, hb, hlip⟩ := exists_bounds_near_droplet hQ
   obtain ⟨C₀, hC₀⟩ := hQ.exists_equilibriumPotential_le
   refine ⟨min r 1, 2 * M, lt_min hr one_pos, by positivity, fun z h hh ↦ ?_⟩
   have hhr : ‖h‖ ≤ r := hh.trans (min_le_left _ _)
@@ -780,7 +749,7 @@ private lemma differentiable_of_tendsto_of_lipschitzWith_fderiv {f : ℝ → ℂ
 theorem exists_lipschitzWith_fderiv (hQ : IsAdmissible Q) :
     Differentiable ℝ (equilibriumPotential Q) ∧
       ∃ K, LipschitzWith K (fderiv ℝ (equilibriumPotential Q)) := by
-  obtain ⟨r, C, hr, hC, h2⟩ := exists_second_difference hQ
+  obtain ⟨r, C, hr, hC, h2⟩ := exists_second_difference_le hQ
   set V := equilibriumPotential Q
   have hVs := hQ.equilibriumPotential_mem.1
   have hVc : Continuous V := hQ.continuous_equilibriumPotential
@@ -897,7 +866,7 @@ theorem harmonicOnNhd_equilibriumPotential (hQ : IsAdmissible Q) :
   have hWle : ∀ x, W x ≤ V x := fun x ↦ by
     have h1 := hQ.le_equilibriumPotential_of_le_on_droplet hWS hWg (c := 0) (fun y hy ↦ by
       have hy' : y ∉ closedBall z₀ r := fun h ↦ hsub h hy
-      rw [hW, piecewise_eq_of_notMem _ _ _ hy', add_zero, (finitePart_eq_of_mem y hy).2]) x
+      rw [hW, piecewise_eq_of_notMem _ _ _ hy', add_zero, (finitePart_eq_of_mem hy).2]) x
     rwa [add_zero] at h1
   have heq : V =ᶠ[𝓝 z₀] v := by
     filter_upwards [ball_mem_nhds z₀ hr] with x hx
@@ -907,13 +876,6 @@ theorem harmonicOnNhd_equilibriumPotential (hQ : IsAdmissible Q) :
   exact (harmonicAt_congr_nhds heq).2 (hv z₀ (mem_ball_self hr))
 
 /-! ### The equilibrium measure -/
-
-/-- The droplet has finite area. -/
-private lemma isFiniteMeasure_restrict_area (hQ : IsAdmissible Q) :
-    IsFiniteMeasure (areaMeasure.restrict (droplet Q)) := by
-  refine ⟨?_⟩
-  rw [Measure.restrict_apply_univ, areaMeasure, smul_apply, smul_eq_mul]
-  exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hQ.isCompact_droplet.measure_lt_top
 
 /-- `ΔQ` is continuous on the droplet. -/
 private lemma continuousOn_lap (hQ : IsAdmissible Q) : ContinuousOn (lap Q) (droplet Q) := by
@@ -941,16 +903,11 @@ lemma integral_equilibriumMeasure (hQ : IsAdmissible Q) (f : ℂ → ℝ) :
 /-- The equilibrium measure is finite. -/
 private lemma isFiniteMeasure_equilibriumMeasure (hQ : IsAdmissible Q) :
     IsFiniteMeasure (equilibriumMeasure Q) := by
-  have := isFiniteMeasure_restrict_area hQ
-  obtain ⟨M, hM⟩ := hQ.isCompact_droplet.exists_bound_of_continuousOn (continuousOn_lap hQ)
-  refine isFiniteMeasure_withDensity (ne_of_lt ?_)
-  calc ∫⁻ z in droplet Q, ENNReal.ofReal (lap Q z) ∂areaMeasure
-      ≤ ∫⁻ _ in droplet Q, ENNReal.ofReal M ∂areaMeasure :=
-        setLIntegral_mono measurable_const fun z hz ↦
-          ENNReal.ofReal_le_ofReal ((le_abs_self _).trans (hM z hz))
-    _ < ⊤ := by
-      rw [lintegral_const]
-      exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top (measure_lt_top _ _)
+  have h : IntegrableOn (lap Q) (droplet Q) areaMeasure := by
+    rw [IntegrableOn, areaMeasure, Measure.restrict_smul]
+    exact ((continuousOn_lap hQ).integrableOn_compact hQ.isCompact_droplet).smul_measure
+      ENNReal.ofReal_ne_top
+  exact isFiniteMeasure_withDensity_ofReal h.hasFiniteIntegral
 
 /-- At almost every point of the droplet, `∂∂̄Q̂ = ΔQ`, and `∂∂̄Q̂ = 0` off the droplet. -/
 private lemma ae_ddbar_equilibriumPotential (hQ : IsAdmissible Q) :
@@ -967,7 +924,7 @@ private lemma ae_ddbar_equilibriumPotential (hQ : IsAdmissible Q) :
   rw [indicator_of_mem hzS]
   set V := equilibriumPotential Q with hV
   set q := finitePart Q with hq
-  obtain ⟨r, c, M, hr, -, -, hcd, hb, -⟩ := exists_near hQ
+  obtain ⟨r, c, M, hr, -, -, hcd, hb, -⟩ := exists_bounds_near_droplet hQ
   have hVd := hQ.exists_lipschitzWith_fderiv.1
   have hmem : ∀ y ∈ droplet Q, thickening (4 * r) (droplet Q) ∈ 𝓝 y := fun y hy ↦
     isOpen_thickening.mem_nhds (self_subset_thickening (by positivity) _ hy)
@@ -976,7 +933,7 @@ private lemma ae_ddbar_equilibriumPotential (hQ : IsAdmissible Q) :
   have hG0 : ∀ y ∈ droplet Q, fderiv ℝ q y - fderiv ℝ V y = 0 := fun y hy ↦ by
     have hmin : IsLocalMin (fun x ↦ q x - V x) y := by
       filter_upwards [hmem y hy] with x hx
-      rw [hq, hV, (finitePart_eq_of_mem y hy).2, sub_self]
+      rw [hq, hV, (finitePart_eq_of_mem hy).2, sub_self]
       exact sub_nonneg.2 (le_finitePart hQ (hb x hx).1)
     have h1 := hmin.fderiv_eq_zero
     rwa [fderiv_fun_sub (hqd y hy) (hVd y)] at h1
@@ -1054,14 +1011,12 @@ theorem integral_equilibriumPotential_mul_ddbar (hQ : IsAdmissible Q) {χ : ℂ 
     have h4 := h1 hx
     rw [ddbar_eq_fderiv_fderiv] at h4
     rw [h2, h2, ← add_mul, mul_div_right_comm, h4, indicator_mul_left]
-  have hχdd : ∀ z, ddbar χ z = (fderiv ℝ (fderiv ℝ χ) z 1 1 +
-      fderiv ℝ (fderiv ℝ χ) z Complex.I Complex.I) / 4 := ddbar_eq_fderiv_fderiv χ
   obtain ⟨a1, b1, e1⟩ := hdir 1
   obtain ⟨a2, b2, e2⟩ := hdir Complex.I
   rw [integral_areaMeasure, integral_equilibriumMeasure hQ,
     ← integral_indicator hQ.isCompact_droplet.measurableSet, ← integral_congr_ae hkey]
   congr 1
-  simp only [hχdd, mul_div_assoc', mul_add]
+  simp only [ddbar_eq_fderiv_fderiv χ, mul_div_assoc', mul_add]
   rw [integral_div, integral_div, integral_add a1 a2, integral_add b1 b2, e1, e2]
 
 /-! ### The total mass and the boundary of the droplet -/
@@ -1130,16 +1085,7 @@ theorem equilibriumMeasure_univ (hQ : IsAdmissible Q) :
       with L hL hRL
     set χ : ℂ → ℝ := fun w ↦ radialCut L (‖w‖ ^ 2) with hχdef
     have hχ : ContDiff ℝ 2 χ := (contDiff_radialCut hL).comp (contDiff_norm_sq ℝ)
-    have hχs : HasCompactSupport χ := by
-      refine HasCompactSupport.intro (isCompact_closedBall (0 : ℂ) (Real.exp L)) fun z hz ↦ ?_
-      rw [mem_closedBall_zero_iff, not_le] at hz
-      have h2 : Real.exp (2 * L) ≤ ‖z‖ ^ 2 := by
-        rw [two_mul, Real.exp_add, sq]
-        exact mul_le_mul hz.le hz.le (Real.exp_pos _).le (norm_nonneg _)
-      refine step_of_ge ((le_div_iff₀ hL).2 ?_)
-      rw [max_eq_left ((Real.one_le_exp (by linarith)).trans h2),
-        Real.le_log_iff_exp_le ((Real.exp_pos _).trans_le h2)]
-      exact h2
+    have hχs : HasCompactSupport χ := hasCompactSupport_radialCut hL
     have hχS : ∀ z ∈ droplet Q, χ z = 1 := fun z hz ↦
       (radialCut_eventuallyEq_one hL ((pow_le_pow_left₀ (norm_nonneg _) (hR z hz) 2).trans_lt
         hRL)).self_of_nhds
@@ -1233,7 +1179,7 @@ private lemma exists_sphere_lt_sub (hQ : IsAdmissible Q) {r₀ c ρ : ℝ} {z₂
     linarith
   have hvx : 0 < v x := hvz₂.trans_le (hmax (subset_closure hz₂Ω))
   have hxS : x ∉ droplet Q := fun h ↦ by
-    have h1 : q x = V x := (finitePart_eq_of_mem x h).2
+    have h1 : q x = V x := (finitePart_eq_of_mem h).2
     have h2 : 0 ≤ c / 2 * ‖x - z₂‖ ^ 2 := by positivity
     simp only [hv, h1, sub_self] at hvx
     linarith
@@ -1256,9 +1202,8 @@ private lemma exists_sphere_lt_sub (hQ : IsAdmissible Q) {r₀ c ρ : ℝ} {z₂
         rw [ddbar_comp_sub (fun y ↦ c / 2 * ‖y‖ ^ 2), ddbar_const_mul_norm_sq]
       rw [hv, ddbar_sub hqV hn, ddbar_sub hq2 hVh.1, hVh.ddbar_eq_zero, h1, sub_zero, hq, lap]
     have h2 : ContDiffAt ℝ 2 v x := hqV.sub hn
-    have h3 := fderiv_fderiv_apply_le_of_isLocalMax h2 hmax' 1
-    have h4 := fderiv_fderiv_apply_le_of_isLocalMax h2 hmax' Complex.I
-    rw [ddbar_eq_fderiv_fderiv] at hdd
+    have h3 := TauCeti.laplacian_nonpos_of_isLocalMax h2 hmax'
+    rw [ddbar] at hdd
     linarith [(hb x hxT).2]
   refine ⟨x, hxs, ?_⟩
   rw [hv] at hvx
@@ -1288,7 +1233,7 @@ private lemma sub_le_mul_dist_sq (hQ : IsAdmissible Q) {r₀ M : ℝ} {L : NNRea
     have hmin : IsLocalMin (fun a ↦ q a - V a) y := by
       filter_upwards [isOpen_thickening.mem_nhds
         (self_subset_thickening (show (0 : ℝ) < 4 * r₀ by positivity) _ hyS)] with a ha
-      have h0 : q y = V y := (finitePart_eq_of_mem y hyS).2
+      have h0 : q y = V y := (finitePart_eq_of_mem hyS).2
       rw [h0, sub_self]
       exact sub_nonneg.2 (le_finitePart hQ (hb a ha))
     have h1 := hmin.fderiv_eq_zero
@@ -1308,7 +1253,7 @@ private lemma sub_le_mul_dist_sq (hQ : IsAdmissible Q) {r₀ M : ℝ} {L : NNRea
             rw [← add_mul]
             exact mul_le_mul_of_nonneg_left ha (add_nonneg hM L.coe_nonneg))
     (mem_closedBall_self dist_nonneg) (by rw [mem_closedBall])
-  have h4 : q y = V y := (finitePart_eq_of_mem y hyS).2
+  have h4 : q y = V y := (finitePart_eq_of_mem hyS).2
   rw [h4, sub_self, sub_zero, zero_apply, sub_zero, Real.norm_eq_abs, ← dist_eq_norm x y] at h1
   rw [sq, ← mul_assoc]
   exact (le_abs_self _).trans h1
@@ -1325,7 +1270,7 @@ theorem volume_droplet_diff_interior (hQ : IsAdmissible Q) :
   obtain ⟨hzS, hzi⟩ := hz
   set V := equilibriumPotential Q with hV
   set q := finitePart Q with hq
-  obtain ⟨r₀, c, M, hr₀, hc, hM, hcd, hb, hlip⟩ := exists_near hQ
+  obtain ⟨r₀, c, M, hr₀, hc, hM, hcd, hb, hlip⟩ := exists_bounds_near_droplet hQ
   obtain ⟨hVd, L, hL⟩ := hQ.exists_lipschitzWith_fderiv
   rw [← hV] at hVd hL
   have hL0 : (0 : ℝ) ≤ L := L.coe_nonneg
