@@ -12,21 +12,29 @@ public import WeightedFekete.Density
 
 Section 6: Lemmas 6.2–6.6 and the parts (2) and (3) of Lemma 2.5.
 
-All the estimates are proved for a sequence of sets `Tₙ` on which the kernel `𝐊 = 𝐊_{nε}` satisfies
-`𝐊(z, z) ≥ c n`, and are applied to `Tₙ = Sₙ` (Theorem 1.3) and to
-`Tₙ = {z ∈ S : √n dist(z, ℂ ∖ S) ≥ M}` (the strong form).
+The argument is that of the paper, with `𝐊 = 𝐊_{nε}` and `δₙ = log² n / √n`.
 
 * Lemma 6.2 is `∫ |𝐊(·, a)|² = 𝐊(a, a) ≥ c n`.
-* The interpolating part: `Lₐ = (𝐊(·, a) / 𝐊(a, a))² ℓₐ`, with `ℓₐ` the Lagrange functions, and
-  interpolation of operators (`setIntegral_norm_sq_sum_le`), for large `n`; the finitely many
-  other `n` are treated with `ℓₐ e^{-n(ρ-1)(Q-Q(a))/2}`.
-* The sampling part: the Lagrange formula for `f (𝐊(·, z) / 𝐊(z, z))²`, at the point `z`.
+* Lemmas 6.3, 6.5 and 6.6 rest on `|𝐊(a, z)| / 𝐊(a, a) ≤ C e^{-c √(nε) min(|z-a|, δₙ)}` for
+  `a ∈ Sₙ` (Lemma 2.10 (ii)). In the sums over separated points and in the integral over `Sₙ`, the
+  part where `|z-a| ≥ δₙ` is at most `C n e^{-c log² n}`; the rest of a sum is compared with an
+  integral over disjoint discs.
+* The interpolating part: `Lₐ = (𝐊(·, a) / 𝐊(a, a))² ℓₐ`, with `ℓₐ` the Lagrange functions, Lemmas
+  6.2 and 6.3 and interpolation of operators (`setIntegral_norm_sq_sum_le`), for large `n`; the
+  finitely many other `n` are treated with `ℓₐ e^{-n(ρ-1)(Q-Q(a))/2}`.
+* The sampling part: the Lagrange formula for `f (𝐊(·, z) / 𝐊(z, z))²`, at the point `z`, and
+  Lemmas 6.5 and 6.6.
 
 ## Implementation notes
 
-* Lemmas 6.3, 6.5 and 6.6 do not use the exponential decay of the kernel (Lemma 2.10 (ii)), unlike
-  the paper: `∑ₐ |𝐊(a, z)|² ≤ C n ∫ |𝐊(·, z)|²` for separated points `a` (formula (2.2)), and
-  `∫ |𝐊(·, a)|² = 𝐊(a, a) ≤ C n`. The case distinction in the paper's Lemma 6.5 is not needed.
+* The strong form of Theorem 1.3 (`theorem1_3_strong`, not in the paper) concerns the sets
+  `{z ∈ S : √n dist(z, ℂ ∖ S) ≥ M}`, on which the pointwise bound above is not available. Only
+  there the analogues of Lemmas 6.3, 6.5 and 6.6 are obtained from `L²` estimates:
+  `∑ₐ |𝐊(a, z)|² ≤ C n ∫ |𝐊(·, z)|²` for separated points `a` (formula (2.2)), and
+  `∫ |𝐊(·, a)|² = 𝐊(a, a) ≤ C n`.
+* The case distinction in the paper's proof of Lemma 6.5 is not needed.
+* NOTEBOOK: these `L²` estimates also give a shorter proof of Lemmas 6.3, 6.5 and 6.6, without the
+  exponential decay of Lemma 2.10 (ii).
 * The paper quotes the Riesz–Thorin theorem; the case `p = 2` follows from Cauchy–Schwarz.
 * Theorem 1.3 is stated for all large `n`, not for all `n`.
 -/
@@ -78,7 +86,7 @@ theorem setIntegral_norm_sq_sum_le {Z : Finset ℂ} {L : ℂ → ℂ → ℂ} {U
         exact h1 a ha
     _ = A * B * ∑ a ∈ Z, ‖c a‖ ^ 2 := by rw [← Finset.sum_mul]; ring
 
-/-! ### Estimates on sets where the diagonal of the kernel is large -/
+/-! ### Basic facts on the kernel -/
 
 section General
 
@@ -150,7 +158,8 @@ private lemma exists_norm_corrKernel_self_le (hQ : IsAdmissible Q) (hε : 0 < ε
     _ ≤ C * (n * ε) * 1 * 1 := by gcongr
     _ = C * ε * n := by ring
 
-/-- The sum of `|𝐊(z, a)|²` over separated points `a` of the droplet is `≤ C n²`. -/
+/-- The sum of `|𝐊(z, a)|²` over separated points `a` of the droplet is `≤ C n²`. Used only for
+the strong form of Theorem 1.3. -/
 private lemma exists_sum_norm_corrKernel_sq_le (hQ : IsAdmissible Q) (hε : 0 < ε)
     (hsep : IsUniformlySeparated Z) (hZ : ∀ n, (Z n : Set ℂ) ⊆ droplet Q) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, 1 ≤ n → ∀ z,
@@ -225,8 +234,8 @@ private lemma integral_norm_div_sq_le (hQ : IsAdmissible Q) (hε : 0 < ε) (hc :
       = 1 / ‖corrKernel Q (n * ε) a a‖ := by field_simp
     _ ≤ 1 / (c * n) := one_div_le_one_div_of_le (mul_pos hc hn0) ha
 
-/-- Lemmas 6.3 and 6.6 on the points where `𝐊 ≥ c n`: the sums of `|𝐊(z, a) / D|²` with
-`|D| ≥ c n` are bounded. -/
+/-- The analogue of Lemmas 6.3 and 6.6 for the strong form of Theorem 1.3: the sums of
+`|𝐊(z, a) / D|²` with `|D| ≥ c n` are bounded. -/
 private lemma exists_sum_norm_div_sq_le (hQ : IsAdmissible Q) (hε : 0 < ε) (hc : 0 < c)
     (hsep : IsUniformlySeparated Z) (hZ : ∀ n, (Z n : Set ℂ) ⊆ droplet Q) :
     ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, 1 ≤ n → ∀ z, ∀ D : ℂ → ℂ, (∀ a ∈ Z n, c * n ≤ ‖D a‖) →
@@ -243,7 +252,7 @@ private lemma exists_sum_norm_div_sq_le (hQ : IsAdmissible Q) (hε : 0 < ε) (hc
         exact h n hn z
     _ = C / c ^ 2 := by field_simp
 
-/-- Lemma 6.5 on the sets where `𝐊 ≥ c n`. -/
+/-- The analogue of Lemma 6.5 for the strong form of Theorem 1.3, on the sets where `𝐊 ≥ c n`. -/
 private lemma exists_setIntegral_norm_div_sq_le (hQ : IsAdmissible Q) (hε : 0 < ε) (hc : 0 < c)
     (hU : ∀ n, MeasurableSet (U n)) : ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, 1 ≤ n →
       (∀ z ∈ U n, c * n ≤ ‖corrKernel Q (n * ε) z z‖) → ∀ a,
@@ -347,22 +356,23 @@ private lemma exists_interpAt (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F
         field_simp
 
 open Classical in
-/-- Interpolation for large `n` on the points of `Fₙ` where `𝐊 ≥ c n`, with a uniform constant. -/
+/-- Interpolation for large `n` on the points of `Fₙ` in `Uₙ`, from the bounds of Lemmas 6.2 and
+6.3. -/
 private lemma exists_eventually_interpAt (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n))
     (hρ : 1 < ρ) (hc : 0 < c) (hd : ∀ᶠ n : ℕ in atTop, ∀ z ∈ U n,
-      c * n ≤ ‖corrKernel Q (n * ((ρ - 1) / 2)) z z‖) :
+      c * n ≤ ‖corrKernel Q (n * ((ρ - 1) / 2)) z z‖) {C₂ C₃ : ℝ}
+    (h62 : ∀ᶠ n : ℕ in atTop, ∀ a ∈ U n, ∫ z, ‖corrKernel Q (n * ((ρ - 1) / 2)) z a /
+      corrKernel Q (n * ((ρ - 1) / 2)) a a‖ ^ 2 ∂areaMeasure ≤ C₂ / n)
+    (h63 : ∀ᶠ n : ℕ in atTop, ∀ z, ∑ a ∈ (F n).filter (· ∈ U n),
+      ‖corrKernel Q (n * ((ρ - 1) / 2)) z a /
+        corrKernel Q (n * ((ρ - 1) / 2)) a a‖ ^ 2 ≤ C₃) :
     ∃ C : ℝ, ∀ᶠ n : ℕ in atTop, InterpAt Q ρ n ((F n).filter (· ∈ U n)) C := by
   set ε := (ρ - 1) / 2 with hεdef
   have hε : 0 < ε := half_pos (sub_pos.2 hρ)
   have hρ0 : 0 < ρ := zero_lt_one.trans hρ
   have hZF : ∀ n, (F n).filter (· ∈ U n) ⊆ F n := fun n ↦ Finset.filter_subset _ _
-  obtain ⟨C, hC, hsum⟩ := exists_sum_norm_div_sq_le (Z := fun n ↦ (F n).filter (· ∈ U n))
-    hQ hε hc (by
-      obtain ⟨s, hs, h⟩ := hQ.lemma2_5_separated hF
-      exact ⟨s, hs, fun n hn a ha b hb ↦ h n hn a (hZF n ha) b (hZF n hb)⟩)
-    fun n ↦ (Finset.coe_subset.2 (hZF n)).trans (hQ.theorem1_1_subset (hF n))
-  refine ⟨1 / c * C * ρ, ?_⟩
-  filter_upwards [hd, eventually_ge_atTop 1] with n hdn hn d
+  refine ⟨C₂ * max C₃ 0 * ρ, ?_⟩
+  filter_upwards [hd, h62, h63, eventually_ge_atTop 1] with n hdn h62 h63 hn d
   set Z := (F n).filter (· ∈ U n)
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
   have ht : (0 : ℝ) < n * ε := mul_pos hn0 hε
@@ -402,13 +412,15 @@ private lemma exists_eventually_interpAt (hQ : IsAdmissible Q) (hF : ∀ n, IsFe
       (ae_of_all _ (hLk a ha))
   refine ⟨∑ a ∈ Z, d a • L a, Submodule.sum_mem _ fun a ha ↦ Submodule.smul_mem _ _ (hLmem a ha),
     fun b hb ↦ by simpa using sum_mul_apply_eq hLd d hb, ?_⟩
-  have h := setIntegral_norm_sq_sum_le (Z := Z) (L := L) (U := univ) (A := 1 / c / n) (B := C)
-    MeasurableSet.univ (fun a ha ↦ (hLint a ha).integrableOn) hC
+  have h := setIntegral_norm_sq_sum_le (Z := Z) (L := L) (U := univ) (A := C₂ / n)
+    (B := max C₃ 0) MeasurableSet.univ (fun a ha ↦ (hLint a ha).integrableOn) (le_max_right _ _)
     (fun a ha ↦ by
       rw [setIntegral_univ]
-      have hkint := integral_norm_div_sq_le hQ hε hc hn (hdiag a ha)
-      exact (integral_mono (hLint a ha).norm hkint.1 (hLk a ha)).trans hkint.2)
-    (fun z _ ↦ (Finset.sum_le_sum fun a ha ↦ hLk a ha z).trans (hsum n hn z _ hdiag)) d
+      have hkint := (integral_norm_div_sq_le hQ hε hc hn (hdiag a ha)).1
+      exact (integral_mono (hLint a ha).norm hkint (hLk a ha)).trans
+        (h62 a (Finset.mem_filter.1 ha).2))
+    (fun z _ ↦ (Finset.sum_le_sum fun a ha ↦ hLk a ha z).trans
+      ((h63 z).trans (le_max_left _ _))) d
   rw [setIntegral_univ] at h
   simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
   refine h.trans_eq ?_
@@ -417,13 +429,18 @@ private lemma exists_eventually_interpAt (hQ : IsAdmissible Q) (hF : ∀ n, IsFe
   field_simp
 
 open Classical in
-/-- Lemma 2.5 (2) for the points of a Fekete set where `𝐊 ≥ c n`. -/
+/-- Lemma 2.5 (2) for the points of a Fekete set in `Uₙ`, from the bounds of Lemmas 6.2 and 6.3. -/
 private theorem isInterpolating_filter (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n))
     (hρ : 1 < ρ) (hc : 0 < c) (hd : ∀ᶠ n : ℕ in atTop, ∀ z ∈ U n,
-      c * n ≤ ‖corrKernel Q (n * ((ρ - 1) / 2)) z z‖) :
+      c * n ≤ ‖corrKernel Q (n * ((ρ - 1) / 2)) z z‖) {C₂ C₃ : ℝ}
+    (h62 : ∀ᶠ n : ℕ in atTop, ∀ a ∈ U n, ∫ z, ‖corrKernel Q (n * ((ρ - 1) / 2)) z a /
+      corrKernel Q (n * ((ρ - 1) / 2)) a a‖ ^ 2 ∂areaMeasure ≤ C₂ / n)
+    (h63 : ∀ᶠ n : ℕ in atTop, ∀ z, ∑ a ∈ (F n).filter (· ∈ U n),
+      ‖corrKernel Q (n * ((ρ - 1) / 2)) z a /
+        corrKernel Q (n * ((ρ - 1) / 2)) a a‖ ^ 2 ≤ C₃) :
     IsInterpolating Q ρ (fun n ↦ (F n).filter (· ∈ U n)) := by
   have hρ0 : 0 ≤ ρ := zero_le_one.trans hρ.le
-  obtain ⟨C₁, h⟩ := exists_eventually_interpAt hQ hF hρ hc hd
+  obtain ⟨C₁, h⟩ := exists_eventually_interpAt hQ hF hρ hc hd h62 h63
   obtain ⟨n₀, h⟩ := eventually_atTop.1 h
   have hsmall : ∀ n : ℕ, ∃ C : ℝ, 0 ≤ C ∧
       (1 ≤ n → InterpAt Q ρ n ((F n).filter (· ∈ U n)) C) := fun n ↦ by
@@ -439,25 +456,28 @@ private theorem isInterpolating_filter (hQ : IsAdmissible Q) (hF : ∀ n, IsFeke
   · refine (hCi n hn).mono hρ0 (le_add_of_nonneg_of_le (abs_nonneg _) ?_)
     exact Finset.single_le_sum (fun m _ ↦ hC m) (Finset.mem_range.2 (not_le.1 hn0))
 
-/-- Lemma 2.5 (3) on the sets where `𝐊 ≥ c n`. -/
+/-- Lemma 2.5 (3) on the sets `Uₙ`, from the bounds of Lemmas 6.5 and 6.6. -/
 private theorem exists_setIntegral_le_sum (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n))
     (hρ : 0 < ρ) (hρ1 : ρ < 1) (hc : 0 < c) (hU : ∀ n, MeasurableSet (U n))
     (hd : ∀ᶠ n : ℕ in atTop, ∀ z ∈ U n,
-      c * n ≤ ‖corrKernel Q (n * ((1 - ρ) / 2)) z z‖) :
+      c * n ≤ ‖corrKernel Q (n * ((1 - ρ) / 2)) z z‖) {C₅ C₆ : ℝ}
+    (h65 : ∀ᶠ n : ℕ in atTop, ∀ a ∈ droplet Q, ∫ z in U n,
+      ‖corrKernel Q (n * ((1 - ρ) / 2)) a z /
+        corrKernel Q (n * ((1 - ρ) / 2)) z z‖ ^ 2 ∂areaMeasure ≤ C₅ / n)
+    (h66 : ∀ᶠ n : ℕ in atTop, ∀ z ∈ U n, ∑ a ∈ F n,
+      ‖corrKernel Q (n * ((1 - ρ) / 2)) a z /
+        corrKernel Q (n * ((1 - ρ) / 2)) z z‖ ^ 2 ≤ C₆) :
     ∃ C : ℝ, ∀ᶠ n : ℕ in atTop, ∀ f ∈ weightedPoly Q (n * ρ),
       ∫ z in U n, ‖f z‖ ^ 2 ∂areaMeasure ≤ C * (1 / (n * ρ)) * ∑ z ∈ F n, ‖f z‖ ^ 2 := by
   set ε := (1 - ρ) / 2 with hεdef
   have hε : 0 < ε := half_pos (sub_pos.2 hρ1)
-  obtain ⟨C₅, -, h65⟩ := exists_setIntegral_norm_div_sq_le hQ hε hc hU
-  obtain ⟨C₆, hC₆, h66⟩ := exists_sum_norm_div_sq_le hQ hε hc (hQ.lemma2_5_separated hF)
-    fun n ↦ hQ.theorem1_1_subset (hF n)
-  refine ⟨C₅ * C₆ * ρ, ?_⟩
-  filter_upwards [hd, eventually_ge_atTop 1] with n hdn hn f hf
+  refine ⟨C₅ * max C₆ 0 * ρ, ?_⟩
+  filter_upwards [hd, h65, h66, eventually_ge_atTop 1] with n hdn h65 h66 hn f hf
   have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
   have ht : (0 : ℝ) < n * ε := mul_pos hn0 hε
   have hH := hQ.isL2Space_weightedPoly ht
   obtain ⟨l, hl, -, hlg, hlf⟩ := hQ.exists_lagrange (hF n)
-  set k : ℂ → ℂ → ℂ := fun a z ↦ corrKernel Q (n * ε) a z / corrKernel Q (n * ε) z z with hk
+  set k : ℂ → ℂ → ℂ := fun a z ↦ corrKernel Q (n * ε) a z / corrKernel Q (n * ε) z z
   set L : ℂ → ℂ → ℂ := fun a z ↦ k a z ^ 2 * l a z with hL
   have hLk : ∀ a ∈ F n, ∀ z, ‖L a z‖ ≤ ‖k a z‖ ^ 2 := fun a ha z ↦ by
     have h1 := (hlg a ha z).trans (gapWeight_le_one hQ (div_nonneg hn0.le zero_le_two) z)
@@ -493,14 +513,12 @@ private theorem exists_setIntegral_le_sum (hQ : IsAdmissible Q) (hF : ∀ n, IsF
       (hkm.pow 2).mul ((hQ.isL2Space_weightedPoly hn0).memLp _ (hl a ha)).aestronglyMeasurable
     have hLi : IntegrableOn (L a) (U n) areaMeasure :=
       hint.mono' hLm.restrict (ae_of_all _ (hLk a ha))
-    exact ⟨hLi, (integral_mono hLi.norm hint (hLk a ha)).trans (h65 n hn hdn a)⟩
-  have h := setIntegral_norm_sq_sum_le (hU n) (fun a ha ↦ (hLint a ha).1) hC₆
+    exact ⟨hLi, (integral_mono hLi.norm hint (hLk a ha)).trans
+      (h65 a (hQ.theorem1_1_subset (hF n) ha))⟩
+  have h := setIntegral_norm_sq_sum_le (hU n) (fun a ha ↦ (hLint a ha).1) (le_max_right C₆ 0)
     (fun a ha ↦ (hLint a ha).2)
     (fun z hz ↦ (Finset.sum_le_sum fun a ha ↦ hLk a ha z).trans
-      (by
-        have hD : ∀ a ∈ F n, c * n ≤ ‖corrKernel Q (n * ε) z z‖ := fun _ _ ↦ hdn z hz
-        refine le_of_eq_of_le (Finset.sum_congr rfl fun a _ ↦ ?_) (h66 n hn z _ hD)
-        simp only [hk, norm_div, norm_corrKernel_comm hQ ht a z])) f
+      ((h66 z hz).trans (le_max_left _ _))) f
   rw [setIntegral_congr_fun (hU n) fun z hz ↦ by rw [hrep z hz]]
   refine h.trans_eq ?_
   have := hn0.ne'
@@ -520,14 +538,18 @@ private lemma measurableSet_innerDroplet (hQ : IsAdmissible Q) (n : ℕ) :
   (hQ.isCompact_droplet.isClosed.inter
     (isClosed_le continuous_const (continuous_infDist_pt _))).measurableSet
 
+/-- The set `{z ∈ S : √n dist(z, ℂ ∖ S) ≥ M}`. -/
+private def deepDroplet (Q : ℂ → WithTop ℝ) (M : ℝ) (n : ℕ) : Set ℂ :=
+  {z ∈ droplet Q | M ≤ √n * infDist z (droplet Q)ᶜ}
+
 private lemma measurableSet_deep (hQ : IsAdmissible Q) (M : ℝ) (n : ℕ) :
-    MeasurableSet {z ∈ droplet Q | M ≤ √n * infDist z (droplet Q)ᶜ} :=
+    MeasurableSet (deepDroplet Q M n) :=
   (hQ.isCompact_droplet.isClosed.inter
     (isClosed_le continuous_const (continuous_const.mul (continuous_infDist_pt _)))).measurableSet
 
 private lemma exists_le_corrKernel_deep (hQ : IsAdmissible Q) (hε : 0 < ε) :
     ∃ c M : ℝ, 0 < c ∧ ∀ᶠ n : ℕ in atTop,
-      ∀ z ∈ {z ∈ droplet Q | M ≤ √n * infDist z (droplet Q)ᶜ},
+      ∀ z ∈ deepDroplet Q M n,
         c * n ≤ ‖corrKernel Q (n * ε) z z‖ := by
   obtain ⟨c, M, t₀, hc, h⟩ := hQ.exists_le_norm_corrKernel_self
   refine ⟨c * ε, M / √ε, mul_pos hc hε, ?_⟩
@@ -560,6 +582,252 @@ private lemma exists_le_corrKernel_innerDroplet (hQ : IsAdmissible Q) (hε : 0 <
   nlinarith
 
 end Diagonal
+
+/-! ### The estimates of Lemmas 6.3, 6.5 and 6.6 -/
+
+section Decay
+
+variable {Q : ℂ → WithTop ℝ} {ε k : ℝ} {Z : ℕ → Finset ℂ}
+
+/-- The pointwise bound `|𝐊(a, w) / 𝐊(a, a)|² ≤ C e^{-k √n min(|w-a|, δₙ)}` for `a ∈ Sₙ`, from
+Lemma 2.10 (ii). -/
+private lemma exists_norm_div_sq_le_exp (hQ : IsAdmissible Q) (hε : 0 < ε) :
+    ∃ C k : ℝ, 0 ≤ C ∧ 0 < k ∧ ∀ᶠ n : ℕ in atTop, ∀ a ∈ innerDroplet Q n, ∀ w,
+      ‖corrKernel Q (n * ε) a w / corrKernel Q (n * ε) a a‖ ^ 2 ≤
+        C * Real.exp (-(k * √n * min (dist w a) (logScale n))) := by
+  obtain ⟨c, C, hc, hC, h⟩ := hQ.lemma2_10_ii
+  obtain ⟨c₀, hc₀, hd⟩ := exists_le_corrKernel_innerDroplet hQ hε
+  have ht := (tendsto_natCast_atTop_atTop (R := ℝ)).atTop_mul_const hε
+  refine ⟨(C * ε / c₀) ^ 2, 2 * c * √ε, sq_nonneg _, by positivity, ?_⟩
+  filter_upwards [hd, ht.eventually_ge_atTop 1, eventually_ge_atTop 1] with n hdn htn hn a ha w
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have hl : 0 ≤ logScale n := div_nonneg (sq_nonneg _) (Real.sqrt_nonneg _)
+  set m := min (dist w a) (logScale n)
+  have hmle : m ≤ min (dist a w) (infDist a (droplet Q)ᶜ) :=
+    le_min ((min_le_left _ _).trans_eq (dist_comm _ _))
+      ((min_le_right _ _).trans (by linarith [ha.2]))
+  have hnum : ‖corrKernel Q (n * ε) a w‖ ≤ C * (n * ε) * Real.exp (-(c * √(n * ε) * m)) := by
+    refine (h _ htn a ha.1 w).trans ?_
+    have hg := gapWeight_le_one hQ (t := n * ε / 2) (by positivity) w
+    have he : Real.exp (-(c * √(n * ε) * min (dist a w) (infDist a (droplet Q)ᶜ))) ≤
+        Real.exp (-(c * √(n * ε) * m)) := by gcongr
+    have hg0 : 0 ≤ gapWeight Q (n * ε / 2) w := by
+      rw [gapWeight]
+      split_ifs
+      exacts [le_rfl, (Real.exp_pos _).le]
+    exact (mul_le_mul (mul_le_mul_of_nonneg_left he (by positivity)) hg hg0
+      (by positivity)).trans_eq (mul_one _)
+  have hq : ‖corrKernel Q (n * ε) a w / corrKernel Q (n * ε) a a‖ ≤
+      C * ε / c₀ * Real.exp (-(c * √(n * ε) * m)) := by
+    rw [norm_div]
+    refine (div_le_div₀ (by positivity) hnum (mul_pos hc₀ hn0) (hdn a ha)).trans_eq ?_
+    field_simp
+  refine (pow_le_pow_left₀ (norm_nonneg _) hq 2).trans_eq ?_
+  rw [mul_pow, ← Real.exp_natCast_mul, Real.sqrt_mul hn0.le]
+  congr 2
+  push_cast
+  ring
+
+private lemma eventually_mul_exp_logScale_le (hk : 0 < k) :
+    ∀ᶠ n : ℕ in atTop, n * Real.exp (-(k * √n * logScale n)) ≤ 1 := by
+  have hlog : Tendsto (fun n : ℕ ↦ Real.log n) atTop atTop :=
+    Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  filter_upwards [hlog.eventually_ge_atTop (1 / k), eventually_gt_atTop 0] with n hl hn
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have h1 : k * √n * logScale n = k * Real.log n ^ 2 := by
+    rw [logScale]
+    field_simp
+  have h2 : 1 ≤ k * Real.log n := by
+    rw [mul_comm]
+    exact (div_le_iff₀ hk).1 hl
+  have h3 : Real.log n ≤ k * Real.log n ^ 2 := by
+    have := mul_le_mul_of_nonneg_right h2 (Real.log_natCast_nonneg n)
+    nlinarith
+  calc (n : ℝ) * Real.exp (-(k * √n * logScale n))
+      ≤ n * Real.exp (-Real.log n) := by rw [h1]; gcongr
+    _ = 1 := by rw [Real.exp_neg, Real.exp_log hn0, mul_inv_cancel₀ hn0.ne']
+
+private lemma exp_neg_mul_min_le (b d δ : ℝ) :
+    Real.exp (-(b * min d δ)) ≤ Real.exp (-(b * d)) + Real.exp (-(b * δ)) := by
+  rcases min_choice d δ with h | h <;> rw [h]
+  exacts [le_add_of_nonneg_right (Real.exp_pos _).le, le_add_of_nonneg_left (Real.exp_pos _).le]
+
+private lemma areaMeasure_real_ball (z : ℂ) {r : ℝ} (hr : 0 ≤ r) :
+    areaMeasure.real (ball z r) = r ^ 2 := by
+  have hp : (NNReal.pi : ℝ≥0∞) = ENNReal.ofReal Real.pi := by
+    rw [← NNReal.coe_real_pi, ENNReal.ofReal_coe_nnreal]
+  rw [measureReal_def, areaMeasure, smul_apply, Complex.volume_ball, smul_eq_mul, hp,
+    ← ENNReal.ofReal_pow hr, ← ENNReal.ofReal_mul (by positivity),
+    ← ENNReal.ofReal_mul (by positivity), ENNReal.toReal_ofReal (by positivity)]
+  field_simp
+
+private lemma areaMeasure_ball_ne_top (z : ℂ) (r : ℝ) : areaMeasure (ball z r) ≠ ⊤ := by
+  rw [areaMeasure, smul_apply, smul_eq_mul]
+  exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top measure_ball_lt_top.ne
+
+private lemma integral_exp_neg_mul_dist {b : ℝ} (hb : 0 < b) (z : ℂ) :
+    Integrable (fun w ↦ Real.exp (-(b * dist w z))) areaMeasure ∧
+      ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
+  have h : ∫ w, Real.exp (-(b * dist w z)) ∂areaMeasure = 2 / b ^ 2 := by
+    have h1 : ∫ w : ℂ, Real.exp (-(b * dist w z)) = ∫ w : ℂ, Real.exp (-b * ‖w‖ ^ (1 : ℝ)) := by
+      rw [← integral_sub_right_eq_self (fun w : ℂ ↦ Real.exp (-b * ‖w‖ ^ (1 : ℝ))) z]
+      simp only [Real.rpow_one, dist_eq_norm, neg_mul]
+    have h2 : Real.Gamma (2 / 1 + 1) = 2 := by
+      rw [div_one, Real.Gamma_add_one two_ne_zero, Real.Gamma_two, mul_one]
+    rw [areaMeasure, integral_smul_measure, ENNReal.toReal_ofReal (by positivity), h1,
+      Complex.integral_exp_neg_mul_rpow le_rfl hb, h2, div_one, Real.rpow_neg hb.le,
+      Real.rpow_two, smul_eq_mul]
+    field_simp
+  refine ⟨Integrable.of_integral_ne_zero ?_, h⟩
+  rw [h]
+  positivity
+
+/-- A sum of `e^{-k √n |z-a|}` over separated points `a`, compared with the integral over disjoint
+discs. -/
+private lemma exists_sum_exp_dist_le (hZ : IsUniformlySeparated Z) (hk : 0 < k) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, 1 ≤ n → ∀ z,
+      ∑ a ∈ Z n, Real.exp (-(k * √n * dist z a)) ≤ C := by
+  obtain ⟨s, hs, hsep⟩ := hZ
+  refine ⟨8 * Real.exp (k * s / 2) / (k ^ 2 * s ^ 2), by positivity, fun n hn z ↦ ?_⟩
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  set r := s / (2 * √n) with hr
+  set b := k * √n with hb
+  have hr0 : 0 < r := by positivity
+  have hb0 : 0 < b := by positivity
+  obtain ⟨hint, hI⟩ := integral_exp_neg_mul_dist hb0 z
+  have hdisj : (Z n : Set ℂ).Pairwise (Function.onFun Disjoint fun a ↦ ball a r) := by
+    intro a ha a' ha' hne
+    refine ball_disjoint_ball ?_
+    have h2r : r + r = s / √n := by
+      rw [hr]
+      field_simp
+      ring
+    exact h2r ▸ (hsep n hn a ha a' ha' hne).le
+  have hdisc : ∀ a ∈ Z n, Real.exp (-(b * dist z a)) * r ^ 2 ≤
+      Real.exp (b * r) * ∫ w in ball a r, Real.exp (-(b * dist w z)) ∂areaMeasure := by
+    intro a _
+    have : IsFiniteMeasure (areaMeasure.restrict (ball a r)) :=
+      isFiniteMeasure_restrict.2 (areaMeasure_ball_ne_top a r)
+    have h1 : ∫ _ in ball a r, Real.exp (-(b * dist z a)) ∂areaMeasure =
+        Real.exp (-(b * dist z a)) * r ^ 2 := by
+      rw [setIntegral_const, areaMeasure_real_ball a hr0.le, smul_eq_mul, mul_comm]
+    rw [← h1, ← integral_const_mul]
+    refine setIntegral_mono_on (integrable_const _) (hint.integrableOn.const_mul _)
+      measurableSet_ball fun w hw ↦ ?_
+    rw [← Real.exp_add, Real.exp_le_exp]
+    have h2 := dist_triangle w a z
+    rw [dist_comm a z] at h2
+    have h3 := mul_le_mul_of_nonneg_left (h2.trans (add_le_add (mem_ball.1 hw).le le_rfl)) hb0.le
+    linarith
+  have hsum : (∑ a ∈ Z n, Real.exp (-(b * dist z a))) * r ^ 2 ≤
+      Real.exp (b * r) * (2 / b ^ 2) := by
+    rw [Finset.sum_mul, ← hI]
+    refine (Finset.sum_le_sum hdisc).trans ?_
+    rw [← Finset.mul_sum, ← integral_biUnion_finset (Z n) (fun _ _ ↦ measurableSet_ball) hdisj
+      fun _ _ ↦ hint.integrableOn]
+    exact mul_le_mul_of_nonneg_left (setIntegral_le_integral hint
+      (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)) (Real.exp_pos _).le
+  have hbr : b * r = k * s / 2 := by
+    rw [hb, hr]
+    field_simp
+  refine ((le_div_iff₀ (pow_pos hr0 2)).2 hsum).trans_eq ?_
+  rw [hbr, hb, hr, div_pow, mul_pow, mul_pow, Real.sq_sqrt hn0.le]
+  field_simp
+  ring
+
+/-- There are at most `C n` separated points in the droplet. -/
+private lemma exists_card_le (hQ : IsAdmissible Q) (hZ : IsUniformlySeparated Z)
+    (hZS : ∀ n, (Z n : Set ℂ) ⊆ droplet Q) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, 1 ≤ n → ((Z n).card : ℝ) ≤ C * n := by
+  obtain ⟨s, hs, hsep⟩ := hZ
+  obtain ⟨R, hR⟩ := hQ.isBounded_droplet.subset_ball 0
+  refine ⟨4 * (|R| + s) ^ 2 / s ^ 2, by positivity, fun n hn ↦ ?_⟩
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn
+  have hsn : 1 ≤ √(n : ℝ) := Real.one_le_sqrt.2 (by exact_mod_cast hn)
+  set r := s / (2 * √n) with hr
+  have hr0 : 0 < r := by positivity
+  have hrs : r ≤ s := div_le_self hs.le (by linarith)
+  have hdisj : (Z n : Set ℂ).Pairwise (Function.onFun Disjoint fun a ↦ ball a r) := by
+    intro a ha a' ha' hne
+    refine ball_disjoint_ball ?_
+    have h2r : r + r = s / √n := by
+      rw [hr]
+      field_simp
+      ring
+    exact h2r ▸ (hsep n hn a ha a' ha' hne).le
+  have hsub : (⋃ a ∈ Z n, ball a r) ⊆ ball 0 (|R| + s) := iUnion₂_subset fun a ha ↦ by
+    refine ball_subset_ball' ?_
+    have := mem_ball.1 (hR (hZS n ha))
+    linarith [le_abs_self R]
+  have h := measureReal_mono (μ := areaMeasure) hsub (areaMeasure_ball_ne_top _ _)
+  rw [measureReal_biUnion_finset hdisj (fun _ _ ↦ measurableSet_ball)
+      fun _ _ ↦ areaMeasure_ball_ne_top _ _,
+    Finset.sum_congr rfl fun a _ ↦ areaMeasure_real_ball a hr0.le,
+    Finset.sum_const, nsmul_eq_mul, areaMeasure_real_ball _ (by positivity)] at h
+  refine ((le_div_iff₀ (pow_pos hr0 2)).2 h).trans_eq ?_
+  rw [hr, div_pow, mul_pow, Real.sq_sqrt hn0.le]
+  field_simp
+  ring
+
+/-- The sum of `e^{-k √n min(|z-a|, δₙ)}` over separated points `a` of the droplet is bounded. -/
+private lemma exists_sum_exp_min_le (hQ : IsAdmissible Q) (hZ : IsUniformlySeparated Z)
+    (hZS : ∀ n, (Z n : Set ℂ) ⊆ droplet Q) (hk : 0 < k) :
+    ∃ C : ℝ, ∀ᶠ n : ℕ in atTop, ∀ z,
+      ∑ a ∈ Z n, Real.exp (-(k * √n * min (dist z a) (logScale n))) ≤ C := by
+  obtain ⟨C₁, -, h1⟩ := exists_sum_exp_dist_le hZ hk
+  obtain ⟨C₂, hC₂, h2⟩ := exists_card_le hQ hZ hZS
+  refine ⟨C₁ + C₂, ?_⟩
+  filter_upwards [eventually_mul_exp_logScale_le hk, eventually_ge_atTop 1] with n hn hn1 z
+  have hfar : ((Z n).card : ℝ) * Real.exp (-(k * √n * logScale n)) ≤ C₂ :=
+    calc ((Z n).card : ℝ) * Real.exp (-(k * √n * logScale n))
+        ≤ C₂ * n * Real.exp (-(k * √n * logScale n)) := by gcongr; exact h2 n hn1
+      _ = C₂ * (n * Real.exp (-(k * √n * logScale n))) := mul_assoc _ _ _
+      _ ≤ C₂ := mul_le_of_le_one_right hC₂ hn
+  refine (Finset.sum_le_sum fun a _ ↦ exp_neg_mul_min_le _ (dist z a) _).trans ?_
+  rw [Finset.sum_add_distrib, Finset.sum_const, nsmul_eq_mul]
+  exact add_le_add (h1 n hn1 z) hfar
+
+/-- The integral of `e^{-k √n min(|z-a|, δₙ)}` over `Sₙ` is `≤ C / n`. -/
+private lemma exists_setIntegral_exp_min_le (hQ : IsAdmissible Q) (hk : 0 < k) :
+    ∃ C : ℝ, ∀ᶠ n : ℕ in atTop, ∀ a,
+      ∫ z in innerDroplet Q n, Real.exp (-(k * √n * min (dist z a) (logScale n))) ∂areaMeasure ≤
+        C / n := by
+  obtain ⟨R, hR⟩ := hQ.isBounded_droplet.subset_ball 0
+  refine ⟨2 / k ^ 2 + |R| ^ 2, ?_⟩
+  filter_upwards [eventually_mul_exp_logScale_le hk, eventually_ge_atTop 1] with n hn hn1 a
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast hn1
+  have hsn : 0 < √(n : ℝ) := Real.sqrt_pos.2 hn0
+  have hsub : innerDroplet Q n ⊆ ball 0 |R| :=
+    fun z hz ↦ ball_subset_ball (le_abs_self R) (hR hz.1)
+  have hfin : areaMeasure (innerDroplet Q n) ≠ ⊤ :=
+    measure_ne_top_of_subset hsub (areaMeasure_ball_ne_top _ _)
+  have : IsFiniteMeasure (areaMeasure.restrict (innerDroplet Q n)) :=
+    isFiniteMeasure_restrict.2 hfin
+  have harea : areaMeasure.real (innerDroplet Q n) ≤ |R| ^ 2 :=
+    (measureReal_mono hsub (areaMeasure_ball_ne_top _ _)).trans_eq
+      (areaMeasure_real_ball _ (abs_nonneg R))
+  obtain ⟨hint, hI⟩ := integral_exp_neg_mul_dist (mul_pos hk hsn) a
+  set t := Real.exp (-(k * √n * logScale n))
+  calc ∫ z in innerDroplet Q n,
+        Real.exp (-(k * √n * min (dist z a) (logScale n))) ∂areaMeasure
+      ≤ ∫ z in innerDroplet Q n, (Real.exp (-(k * √n * dist z a)) + t) ∂areaMeasure :=
+        integral_mono_of_nonneg (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)
+          (hint.integrableOn.add (integrable_const _))
+          (ae_of_all _ fun z ↦ exp_neg_mul_min_le _ _ _)
+    _ = (∫ z in innerDroplet Q n, Real.exp (-(k * √n * dist z a)) ∂areaMeasure) +
+          areaMeasure.real (innerDroplet Q n) * t := by
+        rw [integral_add hint.integrableOn (integrable_const _), setIntegral_const, smul_eq_mul]
+    _ ≤ 2 / (k * √n) ^ 2 + |R| ^ 2 * t := by
+        refine add_le_add ?_ (mul_le_mul_of_nonneg_right harea (Real.exp_pos _).le)
+        exact (setIntegral_le_integral hint (ae_of_all _ fun _ ↦ (Real.exp_pos _).le)).trans_eq hI
+    _ ≤ (2 / k ^ 2 + |R| ^ 2) / n := by
+        have h1 : t ≤ 1 / n := (le_div_iff₀ hn0).2 (by rwa [mul_comm])
+        have h2 : 2 / (k * √n) ^ 2 = 2 / k ^ 2 / n := by
+          rw [mul_pow, Real.sq_sqrt hn0.le, div_div]
+        rw [h2, add_div, div_eq_mul_one_div (|R| ^ 2)]
+        gcongr
+
+end Decay
 
 /-! ### From the densities of subfamilies to those of the Fekete sets -/
 
@@ -620,53 +888,83 @@ theorem lemma6_3 (hQ : IsAdmissible Q) (hε : 0 < ε) (hF : IsUniformlySeparated
     ∀ᶠ n : ℕ in atTop, ∀ z, ∑ a ∈ innerPart Q F n,
       ‖corrKernel Q (n * ε) z a / corrKernel Q (n * ε) a a‖ ^ 2 ≤ C := by
   classical
-  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ hε
+  obtain ⟨C, k, hC, hk, h⟩ := exists_norm_div_sq_le_exp hQ hε
   have hsub : ∀ n, ∀ a ∈ innerPart Q F n, a ∈ F n ∧ a ∈ innerDroplet Q n := fun n a ha ↦
     Finset.mem_filter.1 ha
-  obtain ⟨C, -, hC⟩ := exists_sum_norm_div_sq_le (Z := innerPart Q F) hQ hε hc (by
+  obtain ⟨C₁, hsum⟩ := exists_sum_exp_min_le (Z := innerPart Q F) hQ (by
       obtain ⟨s, hs, hsep⟩ := hF
       exact ⟨s, hs, fun n hn a ha b hb ↦ hsep n hn a (hsub n a ha).1 b (hsub n b hb).1⟩)
-    fun n a ha ↦ (hsub n a ha).2.1
-  refine ⟨C, ?_⟩
-  filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 z
-  exact hC n hn1 z _ fun a ha ↦ hn a (hsub n a ha).2
+    (fun n a ha ↦ (hsub n a ha).2.1) hk
+  refine ⟨C * C₁, ?_⟩
+  filter_upwards [h, hsum, eventually_ge_atTop 1] with n hn hs hn1 z
+  have ht : (0 : ℝ) < n * ε := mul_pos (by exact_mod_cast hn1) hε
+  refine le_trans (Finset.sum_le_sum fun a ha ↦ ?_)
+    ((Finset.mul_sum _ _ _).symm.trans_le (mul_le_mul_of_nonneg_left (hs z) hC))
+  rw [norm_div, norm_corrKernel_comm hQ ht z a, ← norm_div]
+  exact hn a (hsub n a ha).2 z
 
 /-- **Lemma 2.5 (2)** and Lemma 6.4. -/
 theorem lemma2_5_interpolating (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n)) {ρ : ℝ}
     (hρ : 1 < ρ) : IsInterpolating Q ρ (innerPart Q F) := by
-  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ (half_pos (sub_pos.2 hρ))
-  exact isInterpolating_filter hQ hF hρ hc h
+  have hε : 0 < (ρ - 1) / 2 := half_pos (sub_pos.2 hρ)
+  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ hε
+  obtain ⟨C₂, h62⟩ := hQ.lemma6_2 hε
+  obtain ⟨C₃, h63⟩ := hQ.lemma6_3 hε (hQ.lemma2_5_separated hF)
+  exact isInterpolating_filter hQ hF hρ hc h h62 h63
 
 /-- **Lemma 6.5**. -/
 theorem lemma6_5 (hQ : IsAdmissible Q) (hε : 0 < ε) : ∃ C : ℝ, ∀ᶠ n : ℕ in atTop,
     ∀ a ∈ droplet Q, ∫ z in innerDroplet Q n,
       ‖corrKernel Q (n * ε) a z / corrKernel Q (n * ε) z z‖ ^ 2 ∂areaMeasure ≤ C / n := by
-  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ hε
-  obtain ⟨C, -, hC⟩ := exists_setIntegral_norm_div_sq_le hQ hε hc (measurableSet_innerDroplet hQ)
-  refine ⟨C, ?_⟩
-  filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 a _
-  exact hC n hn1 hn a
+  obtain ⟨C, k, hC, hk, h⟩ := exists_norm_div_sq_le_exp hQ hε
+  obtain ⟨C₁, hint⟩ := exists_setIntegral_exp_min_le hQ hk
+  refine ⟨C * C₁, ?_⟩
+  filter_upwards [h, hint, eventually_ge_atTop 1] with n hn hi hn1 a _
+  have ht : (0 : ℝ) < n * ε := mul_pos (by exact_mod_cast hn1) hε
+  have hsn : 0 ≤ √(n : ℝ) := Real.sqrt_nonneg _
+  have hexp : IntegrableOn (fun z ↦ C * Real.exp (-(k * √n * min (dist z a) (logScale n))))
+      (innerDroplet Q n) areaMeasure := by
+    obtain ⟨R, hR⟩ := hQ.isBounded_droplet.subset_ball 0
+    have : IsFiniteMeasure (areaMeasure.restrict (innerDroplet Q n)) :=
+      isFiniteMeasure_restrict.2 (measure_ne_top_of_subset (fun z hz ↦ hR hz.1)
+        (areaMeasure_ball_ne_top 0 R))
+    refine (integrable_const C).mono' (by fun_prop) (ae_of_all _ fun z ↦ ?_)
+    rw [Real.norm_of_nonneg (mul_nonneg hC (Real.exp_pos _).le)]
+    refine mul_le_of_le_one_right hC (Real.exp_le_one_iff.2 (neg_nonpos.2 ?_))
+    exact mul_nonneg (mul_nonneg hk.le hsn)
+      (le_min dist_nonneg (div_nonneg (sq_nonneg _) hsn))
+  refine (integral_mono_of_nonneg (ae_of_all _ fun _ ↦ sq_nonneg _) hexp ?_).trans ?_
+  · filter_upwards [ae_restrict_mem (measurableSet_innerDroplet hQ n)] with z hz
+    rw [norm_div, norm_corrKernel_comm hQ ht a z, ← norm_div, dist_comm]
+    exact hn z hz a
+  rw [integral_const_mul, mul_div_assoc]
+  exact mul_le_mul_of_nonneg_left (hi a) hC
 
 /-- **Lemma 6.6**. -/
 theorem lemma6_6 (hQ : IsAdmissible Q) (hε : 0 < ε) (hF : IsUniformlySeparated F)
     (hFS : ∀ n, (F n : Set ℂ) ⊆ droplet Q) : ∃ C : ℝ, ∀ᶠ n : ℕ in atTop,
       ∀ z ∈ innerDroplet Q n, ∑ a ∈ F n,
         ‖corrKernel Q (n * ε) a z / corrKernel Q (n * ε) z z‖ ^ 2 ≤ C := by
-  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ hε
-  obtain ⟨C, -, hC⟩ := exists_sum_norm_div_sq_le hQ hε hc hF hFS
-  refine ⟨C, ?_⟩
-  filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 z hz
+  obtain ⟨C, k, hC, hk, h⟩ := exists_norm_div_sq_le_exp hQ hε
+  obtain ⟨C₁, hsum⟩ := exists_sum_exp_min_le hQ hF hFS hk
+  refine ⟨C * C₁, ?_⟩
+  filter_upwards [h, hsum, eventually_ge_atTop 1] with n hn hs hn1 z hz
   have ht : (0 : ℝ) < n * ε := mul_pos (by exact_mod_cast hn1) hε
-  refine le_of_eq_of_le (Finset.sum_congr rfl fun a _ ↦ ?_)
-    (hC n hn1 z (fun _ ↦ corrKernel Q (n * ε) z z) fun _ _ ↦ hn z hz)
-  simp only [norm_div, norm_corrKernel_comm hQ ht a z]
+  refine le_trans (Finset.sum_le_sum fun a _ ↦ ?_)
+    ((Finset.mul_sum _ _ _).symm.trans_le (mul_le_mul_of_nonneg_left (hs z) hC))
+  rw [norm_div, norm_corrKernel_comm hQ ht a z, ← norm_div, dist_comm]
+  exact hn z hz a
 
 /-- **Lemma 2.5 (3)**. -/
 theorem lemma2_5_innerMFamily (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n)) {ρ : ℝ}
     (hρ : 0 < ρ) (hρ1 : ρ < 1) : IsInnerMFamily Q ρ F := by
-  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ (half_pos (sub_pos.2 hρ1))
+  have hε : 0 < (1 - ρ) / 2 := half_pos (sub_pos.2 hρ1)
+  obtain ⟨c, hc, h⟩ := exists_le_corrKernel_innerDroplet hQ hε
+  obtain ⟨C₅, h65⟩ := hQ.lemma6_5 hε
+  obtain ⟨C₆, h66⟩ := hQ.lemma6_6 hε (hQ.lemma2_5_separated hF)
+    fun n ↦ hQ.theorem1_1_subset (hF n)
   exact ⟨fun n ↦ hQ.theorem1_1_subset (hF n), hQ.lemma2_5_separated hF,
-    exists_setIntegral_le_sum hQ hF hρ hρ1 hc (measurableSet_innerDroplet hQ) h⟩
+    exists_setIntegral_le_sum hQ hF hρ hρ1 hc (measurableSet_innerDroplet hQ) h h65 h66⟩
 
 /-- **Theorem 1.3**. The hypothesis is only needed for large `n` (for all `n` it can be impossible,
 because `3δₙ > 6` for `n = 55`). -/
@@ -711,12 +1009,26 @@ theorem theorem1_3_strong (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n))
   classical
   have hsub : ∀ n, (F n : Set ℂ) ⊆ droplet Q := fun n ↦ hQ.theorem1_1_subset (hF n)
   refine density_eq_one (fun ρ hρ hρ1 ↦ ?_) fun ρ hρ ↦ ?_
-  · obtain ⟨c, M, hc, h⟩ := exists_le_corrKernel_deep hQ (half_pos (sub_pos.2 hρ1))
-    obtain ⟨C, hC⟩ := exists_setIntegral_le_sum hQ hF hρ hρ1 hc (measurableSet_deep hQ M) h
+  · have hε : 0 < (1 - ρ) / 2 := half_pos (sub_pos.2 hρ1)
+    obtain ⟨c, M, hc, h⟩ := exists_le_corrKernel_deep hQ hε
+    obtain ⟨C₅, -, h65⟩ := exists_setIntegral_norm_div_sq_le hQ hε hc (measurableSet_deep hQ M)
+    obtain ⟨C₆, -, h66⟩ := exists_sum_norm_div_sq_le hQ hε hc (hQ.lemma2_5_separated hF) hsub
+    obtain ⟨C, hC⟩ := exists_setIntegral_le_sum (C₅ := C₅) (C₆ := C₆) hQ hF hρ hρ1 hc
+      (measurableSet_deep hQ M) h
+      (by
+        filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 a _
+        exact h65 n hn1 hn a)
+      (by
+        filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 z hz
+        have ht : (0 : ℝ) < n * ((1 - ρ) / 2) := mul_pos (by exact_mod_cast hn1) hε
+        refine le_of_eq_of_le (Finset.sum_congr rfl fun a _ ↦ ?_)
+          (h66 n hn1 z (fun _ ↦ corrKernel Q (n * ((1 - ρ) / 2)) z z) fun _ _ ↦ hn z hz)
+        simp only [norm_div, norm_corrKernel_comm hQ ht a z])
     exact hQ.lemma2_4_i_strong hρ hsub (hQ.lemma2_5_separated hF) hC hζ hd
-  obtain ⟨c, M, hc, h⟩ := exists_le_corrKernel_deep hQ (half_pos (sub_pos.2 hρ))
+  have hε : 0 < (ρ - 1) / 2 := half_pos (sub_pos.2 hρ)
+  obtain ⟨c, M, hc, h⟩ := exists_le_corrKernel_deep hQ hε
   have hball : ∀ R : ℝ, ∀ᶠ n : ℕ in atTop,
-      ball (ζ n) (R / √n) ⊆ {z ∈ droplet Q | M ≤ √n * infDist z (droplet Q)ᶜ} := by
+      ball (ζ n) (R / √n) ⊆ deepDroplet Q M n := by
     intro R
     filter_upwards [hd.eventually_ge_atTop (max M 0 + max R 0 + 1), eventually_gt_atTop 0]
       with n hn hn0 w hw
@@ -737,10 +1049,22 @@ theorem theorem1_3_strong (hQ : IsAdmissible Q) (hF : ∀ n, IsFekete Q n (F n))
     rw [dist_comm] at h6
     have h8 := mul_le_mul_of_nonneg_left h6 hsn.le
     linarith
-  have hI := isInterpolating_filter hQ hF hρ hc h
+  obtain ⟨C, -, h63⟩ := exists_sum_norm_div_sq_le
+    (Z := fun n ↦ (F n).filter (· ∈ deepDroplet Q M n))
+    hQ hε hc (by
+      obtain ⟨s, hs, hsep⟩ := hQ.lemma2_5_separated hF
+      exact ⟨s, hs, fun n hn a ha b hb ↦ hsep n hn a (Finset.mem_of_mem_filter a ha) b
+        (Finset.mem_of_mem_filter b hb)⟩)
+    (coe_filter_subset hsub)
+  have hI := isInterpolating_filter (C₂ := 1 / c) (C₃ := C) hQ hF hρ hc h
+    (by
+      filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 a ha
+      exact (integral_norm_div_sq_le hQ hε hc hn1 (hn a ha)).2)
+    (by
+      filter_upwards [h, eventually_ge_atTop 1] with n hn hn1 z
+      exact h63 n hn1 z _ fun a ha ↦ hn a (Finset.mem_filter.1 ha).2)
   have h' := hQ.lemma2_4_ii_strong (zero_lt_one.trans hρ) (coe_filter_subset hsub) hI hζ hd
   rwa [upperDensity_filter_eq hball] at h'
-  
 
 end IsAdmissible
 
